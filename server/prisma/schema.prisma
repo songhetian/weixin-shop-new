@@ -1,0 +1,1351 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== 用户相关模型 ====================
+
+// 小程序用户表（外部用户 + 内部员工）
+model Customer {
+  id            String    @id @default(cuid())
+  email         String?   @unique
+  phone         String    @unique // 手机号（登录凭证）
+  password      String? // 密码（bcrypt 加密，可选）
+  name          String? // 用户昵称
+  avatar        String? // 头像 URL
+  isInternal    Boolean   @default(false) @map("is_internal") // 是否内部员工
+  wechatOpenId  String?   @unique @map("wechat_open_id") // 微信 OpenID
+  wechatUnionId String?   @map("wechat_union_id") // 微信 UnionID
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  deletedAt     DateTime? @map("deleted_at") // 软删除
+
+  // 关联关系
+  orders                 Order[]
+  cart                   Cart?
+  addresses              Address[]
+  coupons                CustomerCoupon[]
+  behaviors              UserBehavior[]
+  productViews           ProductView[]
+  searchLogs             SearchLog[]
+  points                 Point?
+  giftCards              GiftCard[]
+  recommendations        ProductRecommendation[]
+  tags                   UserTag[]
+  pointTransactions      PointTransaction[]
+  campaignParticipations CampaignParticipation[]
+
+  @@index([phone])
+  @@index([isInternal])
+  @@map("customers")
+}
+
+// 管理员表
+model Admin {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String // bcrypt 加密
+  name      String
+  roleId    String   @map("role_id")
+  role      Role     @relation(fields: [roleId], references: [id])
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // 关联关系
+  operationLogs     OperationLog[]
+  inventoryLogs     InventoryLog[]
+  stockAlertHistory StockAlertHistory[]
+  stockTransfers    StockTransfer[]
+  stockAdjustments  StockAdjustment[]
+  importTasks       ImportTask[]
+  exportTasks       ExportTask[]
+  mediaLibrary      MediaLibrary[]
+
+  @@index([email])
+  @@index([roleId])
+  @@map("admins")
+}
+
+// 角色表（RBAC）
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique // 角色名称（如：管理员、运营、财务）
+  description String?
+  permissions Json // 权限列表（JSON 格式）
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // 关联关系
+  admins Admin[]
+
+  @@map("roles")
+}
+
+// ==================== 商品相关模型 ====================
+
+// 商品分类表
+model Category {
+  id        String     @id @default(cuid())
+  name      String // 分类名称
+  parentId  String?    @map("parent_id") // 父分类 ID（一级分类为 null）
+  parent    Category?  @relation("CategoryToCategory", fields: [parentId], references: [id])
+  children  Category[] @relation("CategoryToCategory")
+  icon      String? // 分类图标 URL
+  sort      Int        @default(0) // 排序（数字越小越靠前）
+  isVisible Boolean    @default(true) @map("is_visible") // 是否可见
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  // 关联关系
+  products Product[]
+
+  @@index([parentId])
+  @@index([sort])
+  @@map("categories")
+}
+
+// 商品表
+model Product {
+  id            String    @id @default(cuid())
+  name          String // 商品名称
+  description   String?   @db.Text // 商品描述
+  thumbnail     String? // 封面图 URL
+  images        Json? // 商品图片列表（JSON 数组）
+  price         Decimal   @db.Decimal(10, 2) // 售价
+  originalPrice Decimal?  @map("original_price") @db.Decimal(10, 2) // 划线价
+  stock         Int       @default(0) // 总库存
+  sales         Int       @default(0) // 销量
+  categoryId    String    @map("category_id")
+  category      Category  @relation(fields: [categoryId], references: [id])
+  tags          Json? // 标签（JSON 数组）
+  visibility    String    @default("all") // 可见范围：all（全员）、internal（仅内部）、external（仅外部）
+  status        String    @default("draft") // 状态：draft（草稿）、active（上架）、inactive（下架）
+  stockAlert    Int       @default(10) @map("stock_alert") // 库存预警值
+  limitPerOrder Int?      @map("limit_per_order") // 限购数量
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  deletedAt     DateTime? @map("deleted_at") // 软删除
+
+  // 关联关系
+  skus              ProductSku[]
+  orderItems        OrderItem[]
+  cartItems         CartItem[]
+  productViews      ProductView[]
+  inventoryLogs     InventoryLog[]
+  stockAlertHistory StockAlertHistory[]
+  stockTransfers    StockTransfer[]
+  stockAdjustments  StockAdjustment[]
+  recommendations   ProductRecommendation[]
+  salesStatistics   ProductSalesStatistic[]
+
+  @@index([categoryId])
+  @@index([status])
+  @@index([visibility])
+  @@map("products")
+}
+
+// 商品 SKU 表
+model ProductSku {
+  id         String   @id @default(cuid())
+  productId  String   @map("product_id")
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name       String // SKU 名称（如：红色-L）
+  attributes Json // SKU 属性（JSON 对象，如：{"颜色": "红色", "尺寸": "L"}）
+  price      Decimal  @db.Decimal(10, 2) // SKU 价格
+  stock      Int      @default(0) // SKU 库存
+  sku        String   @unique // SKU 编码
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  // 关联关系
+  orderItems        OrderItem[]
+  cartItems         CartItem[]
+  inventoryLogs     InventoryLog[]
+  stockAlertHistory StockAlertHistory[]
+  stockTransfers    StockTransfer[]
+  stockAdjustments  StockAdjustment[]
+
+  @@index([productId])
+  @@index([sku])
+  @@map("product_skus")
+}
+
+// ==================== 订单相关模型 ====================
+
+// 订单表
+model Order {
+  id             String    @id @default(cuid())
+  orderNo        String    @unique @map("order_no") // 订单编号
+  customerId     String    @map("customer_id")
+  customer       Customer  @relation(fields: [customerId], references: [id])
+  status         String    @default("pending") // 订单状态：pending（待支付）、paid（已支付）、shipped（已发货）、completed（已完成）、cancelled（已取消）
+  totalAmount    Decimal   @map("total_amount") @db.Decimal(10, 2) // 商品总金额
+  discountAmount Decimal   @default(0) @map("discount_amount") @db.Decimal(10, 2) // 优惠金额
+  shippingFee    Decimal   @default(0) @map("shipping_fee") @db.Decimal(10, 2) // 运费
+  finalAmount    Decimal   @map("final_amount") @db.Decimal(10, 2) // 实付金额
+  addressId      String    @map("address_id")
+  address        Address   @relation(fields: [addressId], references: [id])
+  remark         String? // 订单备注
+  paymentMethod  String?   @map("payment_method") // 支付方式：wechat（微信支付）
+  paidAt         DateTime? @map("paid_at") // 支付时间
+  shippedAt      DateTime? @map("shipped_at") // 发货时间
+  completedAt    DateTime? @map("completed_at") // 完成时间
+  cancelledAt    DateTime? @map("cancelled_at") // 取消时间
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  // 关联关系
+  items         OrderItem[]
+  payment       Payment?
+  shipment      Shipment?
+  afterSales    AfterSale[]
+  invoices      Invoice[]
+  refundRecords RefundRecord[]
+
+  @@index([customerId])
+  @@index([status])
+  @@index([orderNo])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+// 订单商品表
+model OrderItem {
+  id        String      @id @default(cuid())
+  orderId   String      @map("order_id")
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String      @map("product_id")
+  product   Product     @relation(fields: [productId], references: [id])
+  skuId     String?     @map("sku_id")
+  sku       ProductSku? @relation(fields: [skuId], references: [id])
+  name      String // 商品名称（快照）
+  thumbnail String? // 商品图片（快照）
+  price     Decimal     @db.Decimal(10, 2) // 单价（快照）
+  quantity  Int // 数量
+  subtotal  Decimal     @db.Decimal(10, 2) // 小计
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+// ==================== 支付相关模型 ====================
+
+// 支付记录表
+model Payment {
+  id            String    @id @default(cuid())
+  orderId       String    @unique @map("order_id")
+  order         Order     @relation(fields: [orderId], references: [id])
+  paymentNo     String    @unique @map("payment_no") // 支付流水号
+  method        String // 支付方式：wechat
+  amount        Decimal   @db.Decimal(10, 2) // 支付金额
+  status        String    @default("pending") // 支付状态：pending（待支付）、success（成功）、failed（失败）
+  transactionId String?   @map("transaction_id") // 第三方交易号
+  paidAt        DateTime? @map("paid_at") // 支付时间
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([orderId])
+  @@index([paymentNo])
+  @@map("payments")
+}
+
+// ==================== 物流相关模型 ====================
+
+// 收货地址表
+model Address {
+  id         String   @id @default(cuid())
+  customerId String   @map("customer_id")
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name       String // 收货人姓名
+  phone      String // 收货人电话
+  province   String // 省
+  city       String // 市
+  district   String // 区
+  detail     String // 详细地址
+  isDefault  Boolean  @default(false) @map("is_default") // 是否默认地址
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  // 关联关系
+  orders Order[]
+
+  @@index([customerId])
+  @@map("addresses")
+}
+
+// 快递公司表
+model ExpressCompany {
+  id        String   @id @default(cuid())
+  name      String   @unique // 快递公司名称
+  code      String   @unique // 快递公司编码
+  phone     String? // 客服电话
+  apiConfig Json? // API 对接配置（JSON 格式）
+  isActive  Boolean  @default(true) @map("is_active") // 是否启用
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // 关联关系
+  shipments Shipment[]
+
+  @@map("express_companies")
+}
+
+// 物流信息表
+model Shipment {
+  id               String         @id @default(cuid())
+  orderId          String         @unique @map("order_id")
+  order            Order          @relation(fields: [orderId], references: [id])
+  expressCompanyId String         @map("express_company_id")
+  expressCompany   ExpressCompany @relation(fields: [expressCompanyId], references: [id])
+  trackingNo       String         @map("tracking_no") // 物流单号
+  status           String         @default("pending") // 物流状态：pending（待揽件）、in_transit（运输中）、delivered（已送达）
+  trackingInfo     Json? // 物流轨迹（JSON 数组）
+  shippedAt        DateTime?      @map("shipped_at") // 发货时间
+  deliveredAt      DateTime?      @map("delivered_at") // 送达时间
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  @@index([orderId])
+  @@index([trackingNo])
+  @@map("shipments")
+}
+
+// 运费模板表
+model ShippingTemplate {
+  id                    String   @id @default(cuid())
+  name                  String // 模板名称
+  type                  String // 计费方式：weight（按重量）、quantity（按件数）、fixed（固定运费）
+  rules                 Json // 运费规则（JSON 数组）
+  freeShippingThreshold Decimal? @map("free_shipping_threshold") @db.Decimal(10, 2) // 满额包邮金额
+  isDefault             Boolean  @default(false) @map("is_default") // 是否默认模板
+  isActive              Boolean  @default(true) @map("is_active") // 是否启用
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  @@map("shipping_templates")
+}
+
+// ==================== 营销相关模型 ====================
+
+// 优惠券表
+model Coupon {
+  id            String   @id @default(cuid())
+  name          String // 优惠券名称
+  type          String // 类型：no_threshold（无门槛）、full_reduction（满减）、category（品类券）、product（单品券）、discount（折扣券）
+  value         Decimal  @db.Decimal(10, 2) // 优惠金额或折扣（折扣券为 0-1 之间的小数）
+  threshold     Decimal? @db.Decimal(10, 2) // 使用门槛（满减券必填）
+  totalCount    Int      @map("total_count") // 发放总量
+  receivedCount Int      @default(0) @map("received_count") // 已领取数量
+  usedCount     Int      @default(0) @map("used_count") // 已使用数量
+  limitPerUser  Int      @default(1) @map("limit_per_user") // 每人限领数量
+  scope         Json? // 适用范围（JSON 对象，如：{"type": "category", "ids": ["cat1", "cat2"]}）
+  userType      String   @default("all") @map("user_type") // 适用用户：all（全部）、internal（内部）、external（外部）
+  startAt       DateTime @map("start_at") // 有效期开始时间
+  endAt         DateTime @map("end_at") // 有效期结束时间
+  isActive      Boolean  @default(true) @map("is_active") // 是否启用
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // 关联关系
+  customerCoupons CustomerCoupon[]
+
+  @@index([type])
+  @@index([isActive])
+  @@map("coupons")
+}
+
+// 用户优惠券表
+model CustomerCoupon {
+  id         String    @id @default(cuid())
+  customerId String    @map("customer_id")
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  couponId   String    @map("coupon_id")
+  coupon     Coupon    @relation(fields: [couponId], references: [id])
+  status     String    @default("unused") // 状态：unused（未使用）、used（已使用）、expired（已过期）
+  usedAt     DateTime? @map("used_at") // 使用时间
+  expiredAt  DateTime  @map("expired_at") // 过期时间
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([customerId])
+  @@index([couponId])
+  @@index([status])
+  @@map("customer_coupons")
+}
+
+// 折扣规则表（多件折扣、满减等）
+model DiscountRule {
+  id        String   @id @default(cuid())
+  name      String // 规则名称
+  type      String // 类型：multi_buy（多件折扣）、full_reduction（满减）
+  rules     Json // 规则配置（JSON 数组）
+  scope     Json? // 适用范围（JSON 对象）
+  canStack  Boolean  @default(false) @map("can_stack") // 是否可与优惠券叠加
+  startAt   DateTime @map("start_at") // 有效期开始时间
+  endAt     DateTime @map("end_at") // 有效期结束时间
+  isActive  Boolean  @default(true) @map("is_active") // 是否启用
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([type])
+  @@index([isActive])
+  @@map("discount_rules")
+}
+
+// 首页配置表
+model HomeConfig {
+  id        String   @id @default(cuid())
+  type      String // 类型：banner（轮播图）、nav（导航图标）、recommend（推荐商品）
+  title     String? // 标题
+  imageUrl  String?  @map("image_url") // 图片 URL
+  linkType  String?  @map("link_type") // 链接类型：product（商品）、category（分类）、url（外部链接）
+  linkValue String?  @map("link_value") // 链接值
+  sort      Int      @default(0) // 排序
+  isActive  Boolean  @default(true) @map("is_active") // 是否启用
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([type])
+  @@index([sort])
+  @@map("home_configs")
+}
+
+// ==================== 售后相关模型 ====================
+
+// 售后申请表
+model AfterSale {
+  id               String    @id @default(cuid())
+  afterSaleNo      String    @unique @map("after_sale_no") // 售后单号
+  orderId          String    @map("order_id")
+  order            Order     @relation(fields: [orderId], references: [id])
+  type             String // 类型：refund_only（仅退款）、return_refund（退货退款）
+  reason           String // 售后原因
+  description      String? // 详细说明
+  images           Json? // 凭证图片（JSON 数组）
+  refundAmount     Decimal   @map("refund_amount") @db.Decimal(10, 2) // 退款金额
+  status           String    @default("pending") // 状态：pending（待审核）、approved（已同意）、rejected（已拒绝）、returning（退货中）、completed（已完成）
+  rejectReason     String?   @map("reject_reason") // 拒绝理由
+  returnExpressId  String?   @map("return_express_id") // 退货快递公司 ID
+  returnTrackingNo String?   @map("return_tracking_no") // 退货物流单号
+  refundedAt       DateTime? @map("refunded_at") // 退款时间
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  // 关联关系
+  refundRecords RefundRecord[]
+
+  @@index([orderId])
+  @@index([status])
+  @@index([afterSaleNo])
+  @@map("after_sales")
+}
+
+// ==================== 购物车相关模型 ====================
+
+// 购物车表
+model Cart {
+  id         String   @id @default(cuid())
+  customerId String   @unique @map("customer_id")
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  // 关联关系
+  items CartItem[]
+
+  @@map("carts")
+}
+
+// 购物车商品表
+model CartItem {
+  id        String      @id @default(cuid())
+  cartId    String      @map("cart_id")
+  cart      Cart        @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId String      @map("product_id")
+  product   Product     @relation(fields: [productId], references: [id])
+  skuId     String?     @map("sku_id")
+  sku       ProductSku? @relation(fields: [skuId], references: [id])
+  quantity  Int // 数量
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  @@index([cartId])
+  @@index([productId])
+  @@map("cart_items")
+}
+
+// ==================== 系统相关模型 ====================
+
+// 操作日志表
+model OperationLog {
+  id        String   @id @default(cuid())
+  adminId   String   @map("admin_id")
+  admin     Admin    @relation(fields: [adminId], references: [id])
+  action    String // 操作类型
+  module    String // 操作模块
+  content   String   @db.Text // 操作内容
+  ip        String // IP 地址
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([adminId])
+  @@index([createdAt])
+  @@map("operation_logs")
+}
+
+// ==================== 库存管理相关模型 ====================
+
+// 库存日志表
+model InventoryLog {
+  id          String      @id @default(cuid())
+  productId   String      @map("product_id")
+  product     Product     @relation(fields: [productId], references: [id])
+  skuId       String?     @map("sku_id")
+  sku         ProductSku? @relation(fields: [skuId], references: [id])
+  type        String // 操作类型：in（入库）、out（出库）、lock（锁定）、unlock（解锁）、adjust（调整）
+  quantity    Int // 变动数量（正数为增加，负数为减少）
+  stockBefore Int         @map("stock_before") // 操作前库存
+  stockAfter  Int         @map("stock_after") // 操作后库存
+  reason      String // 操作原因：purchase（采购）、sale（销售）、return（退货）、damage（损坏）、adjust（调整）
+  relatedId   String?     @map("related_id") // 关联 ID（订单 ID、采购单 ID 等）
+  relatedType String?     @map("related_type") // 关联类型
+  operatorId  String?     @map("operator_id") // 操作员 ID
+  operator    Admin?      @relation(fields: [operatorId], references: [id])
+  remark      String? // 备注
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  @@index([productId])
+  @@index([skuId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("inventory_logs")
+}
+
+// 库存预警历史表
+model StockAlertHistory {
+  id             String      @id @default(cuid())
+  productId      String      @map("product_id")
+  product        Product     @relation(fields: [productId], references: [id])
+  skuId          String?     @map("sku_id")
+  sku            ProductSku? @relation(fields: [skuId], references: [id])
+  alertType      String      @map("alert_type") // 预警类型：low_stock（库存不足）、out_of_stock（缺货）
+  currentStock   Int         @map("current_stock") // 当前库存
+  alertThreshold Int         @map("alert_threshold") // 预警阈值
+  status         String      @default("pending") // 状态：pending（待处理）、handled（已处理）、ignored（已忽略）
+  handledBy      String?     @map("handled_by") // 处理人 ID
+  handler        Admin?      @relation(fields: [handledBy], references: [id])
+  handledAt      DateTime?   @map("handled_at") // 处理时间
+  remark         String? // 处理备注
+  createdAt      DateTime    @default(now()) @map("created_at")
+
+  @@index([productId])
+  @@index([alertType])
+  @@index([status])
+  @@index([createdAt])
+  @@map("stock_alert_history")
+}
+
+// 仓库位置表
+model WarehouseLocation {
+  id           String    @id @default(cuid())
+  code         String    @unique // 位置编码：A01-001
+  name         String // 位置名称
+  warehouseId  String    @map("warehouse_id") // 仓库 ID
+  warehouse    Warehouse @relation(fields: [warehouseId], references: [id])
+  zone         String // 区域：A、B、C
+  row          String // 排：01、02、03
+  shelf        String // 架：001、002、003
+  capacity     Int       @default(0) // 容量
+  currentStock Int       @default(0) @map("current_stock") // 当前库存
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  // 关联关系
+  stockTransfersFrom StockTransfer[] @relation("TransferFrom")
+  stockTransfersTo   StockTransfer[] @relation("TransferTo")
+
+  @@index([warehouseId])
+  @@index([zone, row, shelf])
+  @@map("warehouse_locations")
+}
+
+// 仓库表
+model Warehouse {
+  id        String   @id @default(cuid())
+  name      String   @unique // 仓库名称
+  code      String   @unique // 仓库编码
+  address   String // 仓库地址
+  manager   String? // 仓库管理员
+  phone     String? // 联系电话
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // 关联关系
+  locations WarehouseLocation[]
+
+  @@map("warehouses")
+}
+
+// 库存调拨表
+model StockTransfer {
+  id             String            @id @default(cuid())
+  transferNo     String            @unique @map("transfer_no") // 调拨单号
+  productId      String            @map("product_id")
+  product        Product           @relation(fields: [productId], references: [id])
+  skuId          String?           @map("sku_id")
+  sku            ProductSku?       @relation(fields: [skuId], references: [id])
+  fromLocationId String            @map("from_location_id")
+  fromLocation   WarehouseLocation @relation("TransferFrom", fields: [fromLocationId], references: [id])
+  toLocationId   String            @map("to_location_id")
+  toLocation     WarehouseLocation @relation("TransferTo", fields: [toLocationId], references: [id])
+  quantity       Int // 调拨数量
+  status         String            @default("pending") // 状态：pending（待调拨）、in_transit（调拨中）、completed（已完成）、cancelled（已取消）
+  reason         String // 调拨原因
+  operatorId     String            @map("operator_id")
+  operator       Admin             @relation(fields: [operatorId], references: [id])
+  completedAt    DateTime?         @map("completed_at")
+  remark         String?
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  @@index([transferNo])
+  @@index([productId])
+  @@index([status])
+  @@map("stock_transfers")
+}
+
+// 库存调整表
+model StockAdjustment {
+  id           String      @id @default(cuid())
+  adjustmentNo String      @unique @map("adjustment_no") // 调整单号
+  productId    String      @map("product_id")
+  product      Product     @relation(fields: [productId], references: [id])
+  skuId        String?     @map("sku_id")
+  sku          ProductSku? @relation(fields: [skuId], references: [id])
+  type         String // 调整类型：increase（增加）、decrease（减少）
+  quantity     Int // 调整数量
+  stockBefore  Int         @map("stock_before") // 调整前库存
+  stockAfter   Int         @map("stock_after") // 调整后库存
+  reason       String // 调整原因：damage（损坏）、loss（丢失）、found（盘盈）、error（错误）
+  operatorId   String      @map("operator_id")
+  operator     Admin       @relation(fields: [operatorId], references: [id])
+  remark       String? // 备注
+  createdAt    DateTime    @default(now()) @map("created_at")
+
+  @@index([adjustmentNo])
+  @@index([productId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("stock_adjustments")
+}
+
+// ==================== 通知系统相关模型 ====================
+
+// 通知表
+model Notification {
+  id         String                @id @default(cuid())
+  type       String // 通知类型：order（订单）、system（系统）、marketing（营销）、alert（预警）
+  title      String // 通知标题
+  content    String                @db.Text // 通知内容
+  targetType String                @map("target_type") // 目标类型：all（全部用户）、user（指定用户）、role（指定角色）
+  targetId   String?               @map("target_id") // 目标 ID（用户 ID 或角色 ID）
+  channel    String // 发送渠道：app（应用内）、sms（短信）、email（邮件）、wechat（微信）
+  status     String                @default("pending") // 状态：pending（待发送）、sent（已发送）、failed（发送失败）
+  sentAt     DateTime?             @map("sent_at") // 发送时间
+  templateId String?               @map("template_id") // 模板 ID
+  template   NotificationTemplate? @relation(fields: [templateId], references: [id])
+  data       Json? // 模板数据
+  createdAt  DateTime              @default(now()) @map("created_at")
+
+  // 关联关系
+  logs NotificationLog[]
+
+  @@index([type])
+  @@index([targetType, targetId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+// 通知模板表
+model NotificationTemplate {
+  id        String   @id @default(cuid())
+  name      String   @unique // 模板名称
+  type      String // 模板类型：order_paid（订单支付）、order_shipped（订单发货）、stock_alert（库存预警）
+  channel   String // 适用渠道：app、sms、email、wechat
+  title     String // 标题模板
+  content   String   @db.Text // 内容模板
+  variables Json? // 变量定义（JSON 数组）
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // 关联关系
+  notifications Notification[]
+
+  @@index([type])
+  @@index([channel])
+  @@map("notification_templates")
+}
+
+// 通知日志表
+model NotificationLog {
+  id             String       @id @default(cuid())
+  notificationId String       @map("notification_id")
+  notification   Notification @relation(fields: [notificationId], references: [id])
+  recipientType  String       @map("recipient_type") // 接收者类型：customer、admin
+  recipientId    String       @map("recipient_id") // 接收者 ID
+  channel        String // 发送渠道
+  status         String // 发送状态：success（成功）、failed（失败）
+  response       Json? // 第三方响应
+  errorMessage   String?      @map("error_message") // 错误信息
+  sentAt         DateTime?    @map("sent_at") // 发送时间
+  readAt         DateTime?    @map("read_at") // 阅读时间
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  @@index([notificationId])
+  @@index([recipientType, recipientId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("notification_logs")
+}
+
+// ==================== 内容管理相关模型 ====================
+
+// 文章表
+model Article {
+  id          String          @id @default(cuid())
+  title       String // 文章标题
+  summary     String? // 文章摘要
+  content     String          @db.LongText // 文章内容
+  thumbnail   String? // 封面图
+  categoryId  String          @map("category_id")
+  category    ArticleCategory @relation(fields: [categoryId], references: [id])
+  tags        Json? // 标签（JSON 数组）
+  author      String // 作者
+  status      String          @default("draft") // 状态：draft（草稿）、published（已发布）、archived（已归档）
+  viewCount   Int             @default(0) @map("view_count") // 浏览次数
+  publishedAt DateTime?       @map("published_at") // 发布时间
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  @@index([categoryId])
+  @@index([status])
+  @@index([publishedAt])
+  @@map("articles")
+}
+
+// 文章分类表
+model ArticleCategory {
+  id          String   @id @default(cuid())
+  name        String   @unique // 分类名称
+  description String? // 分类描述
+  sort        Int      @default(0) // 排序
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // 关联关系
+  articles Article[]
+
+  @@index([sort])
+  @@map("article_categories")
+}
+
+// 横幅广告表（独立于 home_configs）
+model Banner {
+  id         String   @id @default(cuid())
+  title      String // 横幅标题
+  imageUrl   String   @map("image_url") // 图片 URL
+  linkType   String   @map("link_type") // 链接类型：product（商品）、category（分类）、article（文章）、url（外部链接）
+  linkValue  String   @map("link_value") // 链接值
+  position   String // 展示位置：home_top（首页顶部）、home_middle（首页中部）、category（分类页）
+  startAt    DateTime @map("start_at") // 开始时间
+  endAt      DateTime @map("end_at") // 结束时间
+  sort       Int      @default(0) // 排序
+  isActive   Boolean  @default(true) @map("is_active")
+  clickCount Int      @default(0) @map("click_count") // 点击次数
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([position])
+  @@index([isActive])
+  @@index([sort])
+  @@map("banners")
+}
+
+// 自定义页面表
+model CustomPage {
+  id             String    @id @default(cuid())
+  title          String // 页面标题
+  slug           String    @unique // 页面路径（如：about-us）
+  content        String    @db.LongText // 页面内容（HTML）
+  template       String    @default("default") // 页面模板
+  seoTitle       String?   @map("seo_title") // SEO 标题
+  seoDescription String?   @map("seo_description") // SEO 描述
+  seoKeywords    String?   @map("seo_keywords") // SEO 关键词
+  status         String    @default("draft") // 状态：draft（草稿）、published（已发布）
+  viewCount      Int       @default(0) @map("view_count") // 浏览次数
+  publishedAt    DateTime? @map("published_at") // 发布时间
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@index([slug])
+  @@index([status])
+  @@map("custom_pages")
+}
+
+// 媒体库表
+model MediaLibrary {
+  id           String   @id @default(cuid())
+  filename     String // 文件名
+  originalName String   @map("original_name") // 原始文件名
+  mimeType     String   @map("mime_type") // MIME 类型
+  size         Int // 文件大小（字节）
+  url          String // 文件 URL
+  path         String // 文件路径
+  category     String   @default("other") // 分类：image（图片）、video（视频）、document（文档）、other（其他）
+  uploaderId   String   @map("uploader_id") // 上传者 ID
+  uploader     Admin    @relation(fields: [uploaderId], references: [id])
+  alt          String? // 图片 alt 文本
+  description  String? // 文件描述
+  tags         Json? // 标签（JSON 数组）
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([category])
+  @@index([uploaderId])
+  @@index([mimeType])
+  @@index([createdAt])
+  @@map("media_library")
+}
+
+// ==================== 商品批量操作相关模型 ====================
+
+// 导入任务表
+model ImportTask {
+  id           String    @id @default(cuid())
+  taskNo       String    @unique @map("task_no") // 任务编号
+  type         String // 导入类型：product（商品）、sku（SKU）、inventory（库存）、customer（用户）
+  filename     String // 文件名
+  fileUrl      String    @map("file_url") // 文件 URL
+  totalRows    Int       @map("total_rows") // 总行数
+  successRows  Int       @default(0) @map("success_rows") // 成功行数
+  failedRows   Int       @default(0) @map("failed_rows") // 失败行数
+  status       String    @default("pending") // 状态：pending（待处理）、processing（处理中）、completed（已完成）、failed（失败）
+  progress     Int       @default(0) // 进度（0-100）
+  operatorId   String    @map("operator_id")
+  operator     Admin     @relation(fields: [operatorId], references: [id])
+  startedAt    DateTime? @map("started_at") // 开始时间
+  completedAt  DateTime? @map("completed_at") // 完成时间
+  errorSummary Json?     @map("error_summary") // 错误汇总
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  // 关联关系
+  logs ImportLog[]
+
+  @@index([type])
+  @@index([status])
+  @@index([operatorId])
+  @@index([createdAt])
+  @@map("import_tasks")
+}
+
+// 导入日志表
+model ImportLog {
+  id           String     @id @default(cuid())
+  taskId       String     @map("task_id")
+  task         ImportTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  rowNumber    Int        @map("row_number") // 行号
+  status       String // 状态：success（成功）、failed（失败）、skipped（跳过）
+  data         Json // 原始数据
+  result       Json? // 处理结果
+  errorMessage String?    @map("error_message") // 错误信息
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  @@index([taskId])
+  @@index([status])
+  @@index([rowNumber])
+  @@map("import_logs")
+}
+
+// 导出任务表
+model ExportTask {
+  id           String    @id @default(cuid())
+  taskNo       String    @unique @map("task_no") // 任务编号
+  type         String // 导出类型：product（商品）、order（订单）、customer（用户）、sales_report（销售报表）
+  filters      Json? // 导出筛选条件
+  totalRows    Int?      @map("total_rows") // 总行数
+  status       String    @default("pending") // 状态：pending（待处理）、processing（处理中）、completed（已完成）、failed（失败）
+  progress     Int       @default(0) // 进度（0-100）
+  fileUrl      String?   @map("file_url") // 导出文件 URL
+  operatorId   String    @map("operator_id")
+  operator     Admin     @relation(fields: [operatorId], references: [id])
+  startedAt    DateTime? @map("started_at") // 开始时间
+  completedAt  DateTime? @map("completed_at") // 完成时间
+  expiredAt    DateTime? @map("expired_at") // 文件过期时间
+  errorMessage String?   @map("error_message") // 错误信息
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@index([type])
+  @@index([status])
+  @@index([operatorId])
+  @@index([createdAt])
+  @@map("export_tasks")
+}
+
+// ==================== 数据分析相关模型 ====================
+
+// 用户行为记录表
+model UserBehavior {
+  id         String    @id @default(cuid())
+  customerId String?   @map("customer_id") // 可为空（未登录用户）
+  customer   Customer? @relation(fields: [customerId], references: [id])
+  sessionId  String    @map("session_id") // 会话 ID
+  eventType  String    @map("event_type") // 事件类型：page_view、product_view、add_to_cart、search、purchase
+  eventData  Json      @map("event_data") // 事件数据（JSON 格式）
+  page       String? // 页面路径
+  referrer   String? // 来源页面
+  userAgent  String?   @map("user_agent") // 用户代理
+  ip         String? // IP 地址
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([customerId])
+  @@index([eventType])
+  @@index([createdAt])
+  @@index([sessionId])
+  @@map("user_behaviors")
+}
+
+// 商品浏览记录表
+model ProductView {
+  id         String    @id @default(cuid())
+  productId  String    @map("product_id")
+  product    Product   @relation(fields: [productId], references: [id])
+  customerId String?   @map("customer_id")
+  customer   Customer? @relation(fields: [customerId], references: [id])
+  sessionId  String    @map("session_id")
+  source     String? // 来源：search（搜索）、category（分类）、recommend（推荐）、direct（直接访问）
+  duration   Int       @default(0) // 停留时长（秒）
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([productId])
+  @@index([customerId])
+  @@index([createdAt])
+  @@map("product_views")
+}
+
+// 搜索日志表
+model SearchLog {
+  id               String    @id @default(cuid())
+  customerId       String?   @map("customer_id")
+  customer         Customer? @relation(fields: [customerId], references: [id])
+  keyword          String // 搜索关键词
+  resultCount      Int       @map("result_count") // 搜索结果数量
+  hasClick         Boolean   @default(false) @map("has_click") // 是否点击了搜索结果
+  clickedProductId String?   @map("clicked_product_id") // 点击的商品 ID
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  @@index([keyword])
+  @@index([customerId])
+  @@index([createdAt])
+  @@map("search_logs")
+}
+
+// 转化漏斗数据表
+model ConversionFunnel {
+  id         String   @id @default(cuid())
+  date       DateTime // 统计日期
+  step       String // 漏斗步骤：visit（访问）、view_product（浏览商品）、add_cart（加购）、create_order（下单）、pay（支付）
+  userCount  Int      @map("user_count") // 用户数
+  orderCount Int      @default(0) @map("order_count") // 订单数（仅 pay 步骤有值）
+  amount     Decimal  @default(0) @db.Decimal(10, 2) // 金额（仅 pay 步骤有值）
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([date, step])
+  @@index([date])
+  @@map("conversion_funnels")
+}
+
+// 数据大屏统计表（实时数据）
+model DashboardStats {
+  id             String   @id @default(cuid())
+  date           DateTime @unique // 统计日期
+  totalSales     Decimal  @default(0) @map("total_sales") @db.Decimal(10, 2) // 总销售额
+  totalOrders    Int      @default(0) @map("total_orders") // 总订单数
+  totalUsers     Int      @default(0) @map("total_users") // 总用户数
+  newUsers       Int      @default(0) @map("new_users") // 新增用户数
+  activeUsers    Int      @default(0) @map("active_users") // 活跃用户数
+  avgOrderValue  Decimal  @default(0) @map("avg_order_value") @db.Decimal(10, 2) // 客单价
+  conversionRate Decimal  @default(0) @map("conversion_rate") @db.Decimal(5, 2) // 转化率（%）
+  topProducts    Json?    @map("top_products") // 热销商品 TOP 10（JSON 数组）
+  topCategories  Json?    @map("top_categories") // 热销分类 TOP 5（JSON 数组）
+  salesByHour    Json?    @map("sales_by_hour") // 按小时销售额（JSON 数组）
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@index([date])
+  @@map("dashboard_stats")
+}
+
+// ==================== 财务管理相关模型 ====================
+
+// 发票表
+model Invoice {
+  id        String    @id @default(cuid())
+  invoiceNo String    @unique @map("invoice_no") // 发票号码
+  orderId   String    @map("order_id")
+  order     Order     @relation(fields: [orderId], references: [id])
+  type      String // 发票类型：personal（个人）、company（企业）
+  title     String // 发票抬头
+  taxNo     String? // 税号（企业发票必填）
+  amount    Decimal   @db.Decimal(10, 2) // 发票金额
+  status    String    @default("pending") // 状态：pending（待开具）、issued（已开具）、cancelled（已作废）
+  issuedAt  DateTime? @map("issued_at") // 开具时间
+  fileUrl   String?   @map("file_url") // 发票文件 URL
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@index([orderId])
+  @@index([status])
+  @@map("invoices")
+}
+
+// 结算表
+model Settlement {
+  id               String    @id @default(cuid())
+  settlementNo     String    @unique @map("settlement_no") // 结算单号
+  startDate        DateTime  @map("start_date") // 结算开始日期
+  endDate          DateTime  @map("end_date") // 结算结束日期
+  totalOrders      Int       @map("total_orders") // 订单总数
+  totalAmount      Decimal   @map("total_amount") @db.Decimal(10, 2) // 总金额
+  platformFee      Decimal   @map("platform_fee") @db.Decimal(10, 2) // 平台手续费
+  settlementAmount Decimal   @map("settlement_amount") @db.Decimal(10, 2) // 结算金额
+  status           String    @default("pending") // 状态：pending（待结算）、settled（已结算）
+  settledAt        DateTime? @map("settled_at") // 结算时间
+  remark           String? // 备注
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([startDate, endDate])
+  @@map("settlements")
+}
+
+// 账户余额表
+model AccountBalance {
+  id                String   @id @default(cuid())
+  accountType       String   @map("account_type") // 账户类型：main（主账户）、frozen（冻结资金）
+  balance           Decimal  @db.Decimal(10, 2) // 余额
+  frozenAmount      Decimal  @default(0) @map("frozen_amount") @db.Decimal(10, 2) // 冻结金额
+  availableAmount   Decimal  @map("available_amount") @db.Decimal(10, 2) // 可用金额
+  lastTransactionId String?  @map("last_transaction_id") // 最后一笔交易 ID
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@unique([accountType])
+  @@map("account_balances")
+}
+
+// 交易记录表
+model TransactionRecord {
+  id            String   @id @default(cuid())
+  transactionNo String   @unique @map("transaction_no") // 交易流水号
+  type          String // 交易类型：income（收入）、expense（支出）、freeze（冻结）、unfreeze（解冻）
+  category      String // 交易分类：order_payment（订单收款）、refund（退款）、settlement（结算）、fee（手续费）
+  amount        Decimal  @db.Decimal(10, 2) // 交易金额
+  balanceBefore Decimal  @map("balance_before") @db.Decimal(10, 2) // 交易前余额
+  balanceAfter  Decimal  @map("balance_after") @db.Decimal(10, 2) // 交易后余额
+  relatedId     String?  @map("related_id") // 关联 ID（订单 ID、退款 ID 等）
+  relatedType   String?  @map("related_type") // 关联类型：order、refund、settlement
+  description   String // 交易描述
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([type])
+  @@index([category])
+  @@index([relatedId, relatedType])
+  @@index([createdAt])
+  @@map("transaction_records")
+}
+
+// 退款记录表
+model RefundRecord {
+  id           String     @id @default(cuid())
+  refundNo     String     @unique @map("refund_no") // 退款单号
+  orderId      String     @map("order_id")
+  order        Order      @relation(fields: [orderId], references: [id])
+  afterSaleId  String?    @map("after_sale_id") // 售后单 ID
+  afterSale    AfterSale? @relation(fields: [afterSaleId], references: [id])
+  refundAmount Decimal    @map("refund_amount") @db.Decimal(10, 2) // 退款金额
+  refundFee    Decimal    @default(0) @map("refund_fee") @db.Decimal(10, 2) // 退款手续费
+  actualAmount Decimal    @map("actual_amount") @db.Decimal(10, 2) // 实际退款金额
+  method       String // 退款方式：wechat（微信）、alipay（支付宝）、bank（银行卡）
+  status       String     @default("pending") // 状态：pending（处理中）、success（成功）、failed（失败）
+  thirdPartyNo String?    @map("third_party_no") // 第三方退款单号
+  reason       String // 退款原因
+  processedAt  DateTime?  @map("processed_at") // 处理时间
+  completedAt  DateTime?  @map("completed_at") // 完成时间
+  remark       String? // 备注
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  @@index([orderId])
+  @@index([afterSaleId])
+  @@index([status])
+  @@index([refundNo])
+  @@map("refund_records")
+}
+
+// ==================== 营销扩展相关模型 ====================
+
+// 积分表
+model Point {
+  id              String   @id @default(cuid())
+  customerId      String   @unique @map("customer_id")
+  customer        Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  totalPoints     Int      @default(0) @map("total_points") // 总积分
+  usedPoints      Int      @default(0) @map("used_points") // 已使用积分
+  availablePoints Int      @default(0) @map("available_points") // 可用积分
+  expiredPoints   Int      @default(0) @map("expired_points") // 已过期积分
+  level           String   @default("bronze") // 积分等级：bronze（青铜）、silver（白银）、gold（黄金）、platinum（白金）
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  // 关联关系
+  transactions PointTransaction[]
+
+  @@map("points")
+}
+
+// 会员等级表
+model MemberLevel {
+  id           String   @id @default(cuid())
+  name         String   @unique // 等级名称
+  level        Int      @unique // 等级数值（数字越大等级越高）
+  minPoints    Int      @map("min_points") // 最低积分要求
+  maxPoints    Int?     @map("max_points") // 最高积分限制
+  discountRate Decimal  @default(1.0) @map("discount_rate") @db.Decimal(3, 2) // 折扣率（1.0 为无折扣）
+  benefits     Json? // 会员权益（JSON 格式）
+  icon         String? // 等级图标
+  color        String? // 等级颜色
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@index([level])
+  @@index([minPoints])
+  @@map("member_levels")
+}
+
+// 积分规则表
+model PointRule {
+  id          String    @id @default(cuid())
+  name        String // 规则名称
+  type        String // 规则类型：order（订单）、signin（签到）、activity（活动）、referral（推荐）
+  condition   Json // 触发条件（JSON 格式）
+  reward      Json // 奖励规则（JSON 格式）
+  maxDaily    Int?      @map("max_daily") // 每日最大获得次数
+  maxTotal    Int?      @map("max_total") // 总最大获得次数
+  startAt     DateTime  @map("start_at") // 开始时间
+  endAt       DateTime? @map("end_at") // 结束时间
+  isActive    Boolean   @default(true) @map("is_active")
+  priority    Int       @default(0) // 优先级（数字越大优先级越高）
+  description String? // 规则描述
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([type])
+  @@index([isActive])
+  @@index([startAt, endAt])
+  @@map("point_rules")
+}
+
+// 积分交易表
+model PointTransaction {
+  id          String    @id @default(cuid())
+  customerId  String    @map("customer_id")
+  customer    Customer  @relation(fields: [customerId], references: [id])
+  pointId     String    @map("point_id")
+  point       Point     @relation(fields: [pointId], references: [id])
+  type        String // 交易类型：earn（获得）、spend（消费）、expire（过期）、adjust（调整）
+  amount      Int // 积分数量（正数为增加，负数为减少）
+  balance     Int // 交易后余额
+  source      String // 积分来源：order、register、review、share、checkin、manual
+  relatedId   String?   @map("related_id") // 关联 ID（订单 ID 等）
+  relatedType String?   @map("related_type") // 关联类型
+  description String // 交易描述
+  expiredAt   DateTime? @map("expired_at") // 过期时间（仅 earn 类型有值）
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([customerId])
+  @@index([type])
+  @@index([source])
+  @@index([createdAt])
+  @@map("point_transactions")
+}
+
+// 礼品卡表
+model GiftCard {
+  id          String    @id @default(cuid())
+  cardNo      String    @unique @map("card_no") // 卡号
+  cardSecret  String    @map("card_secret") // 卡密
+  name        String // 礼品卡名称
+  amount      Decimal   @db.Decimal(10, 2) // 面值
+  balance     Decimal   @db.Decimal(10, 2) // 余额
+  status      String    @default("active") // 状态：active（有效）、used（已用完）、expired（已过期）、frozen（已冻结）
+  customerId  String?   @map("customer_id") // 绑定用户 ID
+  customer    Customer? @relation(fields: [customerId], references: [id])
+  activatedAt DateTime? @map("activated_at") // 激活时间
+  expiredAt   DateTime? @map("expired_at") // 过期时间
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  // 关联关系
+  transactions GiftCardTransaction[]
+
+  @@index([cardNo])
+  @@index([customerId])
+  @@index([status])
+  @@map("gift_cards")
+}
+
+// 礼品卡交易表
+model GiftCardTransaction {
+  id            String   @id @default(cuid())
+  giftCardId    String   @map("gift_card_id")
+  giftCard      GiftCard @relation(fields: [giftCardId], references: [id])
+  type          String // 交易类型：activate（激活）、consume（消费）、refund（退款）
+  amount        Decimal  @db.Decimal(10, 2) // 交易金额
+  balanceBefore Decimal  @map("balance_before") @db.Decimal(10, 2) // 交易前余额
+  balanceAfter  Decimal  @map("balance_after") @db.Decimal(10, 2) // 交易后余额
+  orderId       String?  @map("order_id") // 关联订单 ID
+  description   String // 交易描述
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([giftCardId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("gift_card_transactions")
+}
+
+// 商品推荐表
+model ProductRecommendation {
+  id         String    @id @default(cuid())
+  customerId String?   @map("customer_id") // 用户 ID（null 表示通用推荐）
+  customer   Customer? @relation(fields: [customerId], references: [id])
+  productId  String    @map("product_id")
+  product    Product   @relation(fields: [productId], references: [id])
+  type       String // 推荐类型：hot（热销）、related（相关）、personal（个性化）、new（新品）
+  score      Decimal   @db.Decimal(5, 2) // 推荐分数（0-100）
+  reason     String? // 推荐理由
+  position   Int       @default(0) // 推荐位置
+  isClicked  Boolean   @default(false) @map("is_clicked") // 是否已点击
+  clickedAt  DateTime? @map("clicked_at") // 点击时间
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([customerId])
+  @@index([productId])
+  @@index([type])
+  @@index([score])
+  @@map("product_recommendations")
+}
+
+// 用户标签表
+model UserTag {
+  id         String    @id @default(cuid())
+  customerId String    @map("customer_id")
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tagName    String    @map("tag_name") // 标签名称
+  tagValue   String?   @map("tag_value") // 标签值
+  source     String // 标签来源：system（系统生成）、manual（手动添加）、behavior（行为分析）
+  confidence Decimal?  @default(1.0) @db.Decimal(3, 2) // 置信度（0-1）
+  expiredAt  DateTime? @map("expired_at") // 过期时间
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  @@unique([customerId, tagName])
+  @@index([customerId])
+  @@index([tagName])
+  @@index([source])
+  @@map("user_tags")
+}
+
+// 营销活动表
+model MarketingCampaign {
+  id                  String   @id @default(cuid())
+  name                String // 活动名称
+  type                String // 活动类型：flash_sale（限时抢购）、group_buy（团购）、lottery（抽奖）、checkin（签到）、invite（邀请）
+  description         String?  @db.Text // 活动描述
+  rules               Json // 活动规则（JSON 格式）
+  rewards             Json // 奖励设置（JSON 格式）
+  targetUsers         Json? // 目标用户（JSON 格式）
+  budget              Decimal? @db.Decimal(10, 2) // 活动预算
+  usedBudget          Decimal  @default(0) @map("used_budget") @db.Decimal(10, 2) // 已使用预算
+  maxParticipants     Int?     @map("max_participants") // 最大参与人数
+  currentParticipants Int      @default(0) @map("current_participants") // 当前参与人数
+  status              String   @default("draft") // 状态：draft（草稿）、active（进行中）、paused（暂停）、ended（已结束）
+  startAt             DateTime @map("start_at") // 开始时间
+  endAt               DateTime @map("end_at") // 结束时间
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  // 关联关系
+  participations CampaignParticipation[]
+
+  @@index([type])
+  @@index([status])
+  @@index([startAt, endAt])
+  @@map("marketing_campaigns")
+}
+
+// 活动参与记录表
+model CampaignParticipation {
+  id                String            @id @default(cuid())
+  campaignId        String            @map("campaign_id")
+  campaign          MarketingCampaign @relation(fields: [campaignId], references: [id])
+  customerId        String            @map("customer_id")
+  customer          Customer          @relation(fields: [customerId], references: [id])
+  status            String            @default("participated") // 状态：participated（已参与）、rewarded（已获奖）、completed（已完成）
+  rewardType        String?           @map("reward_type") // 奖励类型：coupon（优惠券）、points（积分）、gift（礼品）、discount（折扣）
+  rewardValue       Json?             @map("reward_value") // 奖励内容（JSON 格式）
+  participationData Json?             @map("participation_data") // 参与数据（JSON 格式）
+  rewardedAt        DateTime?         @map("rewarded_at") // 获奖时间
+  createdAt         DateTime          @default(now()) @map("created_at")
+
+  @@unique([campaignId, customerId])
+  @@index([campaignId])
+  @@index([customerId])
+  @@index([status])
+  @@map("campaign_participations")
+}
+
+// 商品销售统计表
+model ProductSalesStatistic {
+  id             String   @id @default(cuid())
+  productId      String   @map("product_id")
+  product        Product  @relation(fields: [productId], references: [id])
+  date           DateTime // 统计日期
+  salesCount     Int      @default(0) @map("sales_count") // 销售数量
+  salesAmount    Decimal  @default(0) @map("sales_amount") @db.Decimal(10, 2) // 销售金额
+  viewCount      Int      @default(0) @map("view_count") // 浏览次数
+  cartCount      Int      @default(0) @map("cart_count") // 加购次数
+  conversionRate Decimal  @default(0) @map("conversion_rate") @db.Decimal(5, 2) // 转化率（%）
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([productId, date])
+  @@index([productId])
+  @@index([date])
+  @@index([salesCount])
+  @@map("product_sales_statistics")
+}

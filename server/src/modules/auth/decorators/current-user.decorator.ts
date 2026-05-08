@@ -1,0 +1,15 @@
+/**
+ * 当前用户装饰器
+ * 用于在控制器中获取当前登录用户信息
+ */
+
+import { createParamDecorator, ExecutionContext } from '@nestjs/common';
+
+export const CurrentUser = createParamDecorator(
+  (data: string | undefined, ctx: ExecutionContext) => {
+    const request = ctx.switchToHttp().getRequest();
+    const user = request.user;
+
+    return data ? user?.[data] : user;
+  },
+);

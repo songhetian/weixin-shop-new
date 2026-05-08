@@ -1,0 +1,56 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+lib/
+es/
+
+# Coverage
+coverage/
+
+# Logs
+*.log
+
+# Database
+*.sqlite
+*.db
+
+# Environment files
+.env*
+
+# Lock files
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Generated files
+*.min.js
+*.min.css
+
+# UniApp specific
+unpackage/
+platforms/
+
+# Prisma generated
+prisma/client/
+
+# Docker
+Dockerfile*
+docker-compose*.yml
+
+# Git
+.git/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary
+tmp/
+temp/
