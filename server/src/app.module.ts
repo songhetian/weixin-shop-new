@@ -1,6 +1,6 @@
-import { Module } from '@nestjs/common';
+import { Module, MiddlewareConsumer, RequestMethod } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -9,7 +9,19 @@ import { PrismaModule } from './common/prisma/prisma.module';
 import { RedisModule } from './common/redis/redis.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ProductModule } from './modules/product/product.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
+import { CartModule } from './modules/cart/cart.module';
+import { OrderModule } from './modules/order/order.module';
+import { PaymentModule } from './modules/payment/payment.module';
+import { PromotionModule } from './modules/promotion/promotion.module';
+import { MarketingModule } from './modules/marketing/marketing.module';
+import { LogisticsModule } from './modules/logistics/logistics.module';
+import { AfterSalesModule } from './modules/after-sales/after-sales.module';
+import { NotificationModule } from './modules/notification/notification.module';
+import { StatisticsModule } from './modules/statistics/statistics.module';
+import { SystemLogModule } from './modules/system-log/system-log.module';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
+import { SanitizeMiddleware } from './common/middleware/sanitize.middleware';
 import { validate } from './config/env.validation';
 
 @Module({
@@ -38,9 +50,19 @@ import { validate } from './config/env.validation';
 
     // 业务模块
     ProductModule,
-    // OrderModule,
+    InventoryModule,
+    CartModule,
+    OrderModule,
+    PaymentModule,
+    PromotionModule,
+    MarketingModule,
+    LogisticsModule,
+    AfterSalesModule,
+    NotificationModule,
+    StatisticsModule,
+    SystemLogModule,
     // UserModule,
-    // PaymentModule,
+    // AdminModule,
     // MarketingModule,
     // LogisticsModule,
     // AdminModule,
@@ -53,6 +75,16 @@ import { validate } from './config/env.validation';
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
     },
-  ],
-})
-export class AppModule {}
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+    ],
+    })
+    export class AppModule {
+    configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(SanitizeMiddleware)
+      .forRoutes({ path: '*', method: RequestMethod.ALL });
+    }
+    }

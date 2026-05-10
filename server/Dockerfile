@@ -1,52 +1,16 @@
-# Build stage
-FROM node:18-alpine AS builder
-
+# Server Dockerfile
+FROM node:20-alpine AS builder
 WORKDIR /app
-
-# Copy package files
 COPY package*.json ./
-COPY prisma ./prisma/
-
-# Install dependencies
-RUN npm ci --only=production && \
-    npm cache clean --force
-
-# Copy source code
+COPY server/package*.json ./server/
+RUN npm install
 COPY . .
+RUN npm run build --workspace=server
 
-# Generate Prisma Client
-RUN npx prisma generate
-
-# Build application
-RUN npm run build
-
-# Production stage
-FROM node:18-alpine
-
+FROM node:20-alpine
 WORKDIR /app
-
-# Install curl for healthcheck
-RUN apk add --no-cache curl
-
-# Copy built application and dependencies
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/package*.json ./
-
-# Create uploads directory
-RUN mkdir -p /app/uploads && \
-    chown -R node:node /app
-
-# Switch to non-root user
-USER node
-
-# Expose port
+COPY --from=builder /app/server/dist ./dist
+COPY --from=builder /app/server/node_modules ./node_modules
+COPY --from=builder /app/server/package*.json ./
 EXPOSE 3000
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-  CMD curl -f http://localhost:3000/health || exit 1
-
-# Start application
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main"]
+CMD ["node", "dist/main"]

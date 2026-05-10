@@ -1,16 +1,6 @@
 /**
- * 编辑商品页面
+ * 商品编辑页面
  */
+import ProductForm from '../Create';
 
-import { PageContainer } from '@ant-design/pro-components';
-import { Card } from 'antd';
-
-export default function ProductEdit() {
-  return (
-    <PageContainer>
-      <Card>
-        <p>编辑商品页面 - 待实现</p>
-      </Card>
-    </PageContainer>
-  );
-}
+export default ProductForm;

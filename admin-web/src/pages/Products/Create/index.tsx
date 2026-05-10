@@ -1,15 +1,78 @@
 /**
- * 创建商品页面
+ * 商品创建/编辑页面
  */
 
-import { PageContainer } from '@ant-design/pro-components';
-import { Card } from 'antd';
+import {
+  PageContainer,
+  ProForm,
+  ProFormText,
+  ProFormDigit,
+  ProFormSelect,
+  ProFormList,
+  ProFormGroup,
+} from '@ant-design/pro-components';
+import { Card, message } from 'antd';
+import { useParams, history } from 'umi';
+import { useEffect } from 'react';
+import { createProduct, updateProduct, queryProduct, queryCategories } from '@/services/product';
 
-export default function ProductCreate() {
+export default function ProductForm() {
+  const { id } = useParams<{ id: string }>();
+  const [form] = ProForm.useForm();
+
+  useEffect(() => {
+    if (id) {
+      queryProduct(id).then((data) => form.setFieldsValue(data));
+    }
+  }, [id]);
+
   return (
-    <PageContainer>
+    <PageContainer title={id ? '编辑商品' : '新建商品'}>
       <Card>
-        <p>创建商品页面 - 待实现</p>
+        <ProForm
+          form={form}
+          onFinish={async (values) => {
+            if (id) {
+              await updateProduct(id, values);
+              message.success('更新成功');
+            } else {
+              await createProduct(values);
+              message.success('创建成功');
+            }
+            history.push('/products/list');
+          }}
+        >
+          <ProFormText name="name" label="商品名称" rules={[{ required: true }]} />
+          <ProFormGroup>
+            <ProFormDigit name="price" label="价格" rules={[{ required: true }]} />
+            <ProFormSelect
+              name="categoryId"
+              label="分类"
+              rules={[{ required: true }]}
+              request={async () => {
+                const list = await queryCategories();
+                return list.map((c) => ({ label: c.name, value: c.id }));
+              }}
+            />
+            <ProFormSelect
+              name="status"
+              label="状态"
+              valueEnum={{ draft: '草稿', active: '上架', inactive: '下架' }}
+            />
+          </ProFormGroup>
+          <ProFormList
+            name="skus"
+            label="SKU 配置"
+            creatorButtonProps={{ creatorButtonText: '添加 SKU' }}
+          >
+            <ProFormGroup>
+              <ProFormText name="name" label="SKU 名称" />
+              <ProFormText name="sku" label="SKU 编码" />
+              <ProFormDigit name="price" label="价格" />
+              <ProFormDigit name="stock" label="库存" />
+            </ProFormGroup>
+          </ProFormList>
+        </ProForm>
       </Card>
     </PageContainer>
   );
