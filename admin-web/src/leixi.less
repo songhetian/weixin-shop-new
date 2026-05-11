@@ -1,0 +1,51 @@
+/**
+ * 雷犀系统 UI 标准规范 (LeiXi UI Standards)
+ * 物理缝合 44px 高度与颜色锁定
+ */
+
+// 搜索筛选区域全局规范
+.leixi-search-area {
+  margin-bottom: 16px;
+
+  // 统一所有输入框、选择器、按钮的高度为 44px
+  :deep(.ant-form-item-control-input),
+  :deep(.ant-input),
+  :deep(.ant-select-selector),
+  :deep(.ant-btn),
+  :deep(.ant-input-affix-wrapper),
+  :deep(.ant-picker) {
+    height: 44px !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+
+  // 快捷日期按钮组锁定边框
+  .leixi-date-quick-group {
+    border: 1px solid #64748b !important; // slate-500
+    height: 44px;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+}
+
+// 字体加深规范
+.leixi-text-primary {
+  color: #000000 !important;
+  font-weight: 700 !important; // font-bold
+}
+
+.leixi-text-secondary {
+  color: #64748b !important; // slate-500
+}
+
+.leixi-text-muted {
+  color: #475569 !important; // slate-600
+}
+
+// 卡片与分组容器
+.leixi-card {
+  border-radius: 8px;
+  border: 1px solid #e2e8f0; // slate-200
+  overflow: hidden;
+  background: #ffffff;
+}

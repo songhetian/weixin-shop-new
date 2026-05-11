@@ -13,6 +13,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { InventoryService } from './inventory.service';
 import { StockAlertService } from './stock-alert.service';
 import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
+import { Log } from '../../common/decorators/log.decorator';
 
 @ApiTags('管理端 - 库存管理')
 @ApiBearerAuth()
@@ -25,6 +26,7 @@ export class InventoryController {
   ) {}
 
   @Post('adjust')
+  @Log({ module: '库存管理', action: '调整库存' })
   @ApiOperation({ summary: '调整库存（入库/出库/盘点）' })
   async adjust(
     @Body()
@@ -76,6 +78,7 @@ export class InventoryController {
   }
 
   @Patch('alerts/:id')
+  @Log({ module: '库存管理', action: '处理库存预警' })
   @ApiOperation({ summary: '处理库存预警' })
   async handleAlert(
     @Param('id') id: string,
@@ -91,9 +94,19 @@ export class InventoryController {
   }
 
   @Post('check-alerts')
+  @Log({ module: '库存管理', action: '触发库存预警检查' })
   @ApiOperation({ summary: '手动触发库存预警检查' })
   async checkAlerts() {
     await this.stockAlertService.checkStockAlerts();
     return { message: 'Alert check triggered' };
   }
+
+  @Get('audit/:productId')
+  @Log({ module: '库存管理', action: '库存审计' })
+  @ApiOperation({ summary: '库存自动化审计' })
+  async audit(@Param('productId') productId: string) {
+    return this.inventoryService.auditInventory(productId);
+  }
 }
+
+

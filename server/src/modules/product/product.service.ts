@@ -1,10 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { RedisService } from '../../common/redis/redis.service';
 import { Prisma, Product } from '@prisma/client';
 
 @Injectable()
 export class ProductService {
-  constructor(private prisma: PrismaService) {}
+  private readonly CACHE_PREFIX = 'product:detail:';
+  private readonly CACHE_TTL = 300;
+
+  constructor(
+    private prisma: PrismaService,
+    private redisService: RedisService,
+  ) {}
 
   async create(data: Prisma.ProductCreateInput) {
     return this.prisma.product.create({
@@ -40,23 +47,45 @@ export class ProductService {
       }
     }
 
-    return this.prisma.product.findMany({
-      skip,
-      take,
-      cursor,
-      where: {
-        ...where,
-        ...visibilityWhere,
-      },
-      orderBy,
-      include: {
-        category: true,
-        skus: true,
-      },
-    });
+    const [items, total] = await Promise.all([
+      this.prisma.product.findMany({
+        skip,
+        take,
+        cursor,
+        where: {
+          ...where,
+          ...visibilityWhere,
+        },
+        orderBy,
+        include: {
+          category: true,
+          skus: true,
+        },
+      }),
+      this.prisma.product.count({
+        where: {
+          ...where,
+          ...visibilityWhere,
+        },
+      }),
+    ]);
+
+    return { data: items, total };
   }
 
   async findOne(where: Prisma.ProductWhereUniqueInput, isAdmin = false) {
+    const cacheKey = where.id ? `${this.CACHE_PREFIX}${where.id}` : null;
+
+    // Try cache if querying by ID
+    if (cacheKey) {
+      const cachedProduct = await this.redisService.getJson<Product & { category: any; skus: any[] }>(cacheKey);
+      if (cachedProduct) {
+        // If not admin and product is soft-deleted, return null
+        if (cachedProduct.deletedAt && !isAdmin) return null;
+        return cachedProduct;
+      }
+    }
+
     const product = await this.prisma.product.findUnique({
       where,
       include: {
@@ -69,6 +98,11 @@ export class ProductService {
       return null;
     }
 
+    // Store in cache if we have a key
+    if (cacheKey) {
+      await this.redisService.setJson(cacheKey, product, this.CACHE_TTL);
+    }
+
     return product;
   }
 
@@ -77,24 +111,45 @@ export class ProductService {
     data: Prisma.ProductUpdateInput;
   }) {
     const { where, data } = params;
-    return this.prisma.product.update({
+    const result = await this.prisma.product.update({
       data,
       where,
     });
+
+    // Invalidate cache
+    if (where.id) {
+      await this.redisService.del(`${this.CACHE_PREFIX}${where.id}`);
+    }
+
+    return result;
   }
 
   async remove(where: Prisma.ProductWhereUniqueInput) {
-    return this.prisma.product.update({
+    const result = await this.prisma.product.update({
       where,
       data: {
         deletedAt: new Date(),
       },
     });
+
+    // Invalidate cache
+    if (where.id) {
+      await this.redisService.del(`${this.CACHE_PREFIX}${where.id}`);
+    }
+
+    return result;
   }
 
   async hardDelete(where: Prisma.ProductWhereUniqueInput) {
-    return this.prisma.product.delete({
+    const result = await this.prisma.product.delete({
       where,
     });
+
+    // Invalidate cache
+    if (where.id) {
+      await this.redisService.del(`${this.CACHE_PREFIX}${where.id}`);
+    }
+
+    return result;
   }
 }

@@ -15,6 +15,8 @@ import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductQueryDto } from './dto/product-query.dto';
 import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
+import { Log } from '../../common/decorators/log.decorator';
+import { Permissions } from '../auth/decorators/permissions.decorator';
 
 @ApiTags('管理端 - 商品管理')
 @ApiBearerAuth()
@@ -24,6 +26,8 @@ export class AdminProductController {
   constructor(private readonly productService: ProductService) {}
 
   @Post()
+  @Permissions('product:create')
+  @Log({ module: '商品管理', action: '创建商品' })
   @ApiOperation({ summary: '创建商品' })
   @ApiResponse({
     status: 201,
@@ -112,6 +116,8 @@ export class AdminProductController {
   }
 
   @Patch(':id')
+  @Permissions('product:update')
+  @Log({ module: '商品管理', action: '更新商品' })
   @ApiOperation({ summary: '更新商品' })
   async update(
     @Param('id') id: string,
@@ -125,18 +131,24 @@ export class AdminProductController {
   }
 
   @Delete(':id')
+  @Permissions('product:delete')
+  @Log({ module: '商品管理', action: '删除商品' })
   @ApiOperation({ summary: '软删除商品' })
   async remove(@Param('id') id: string) {
     return this.productService.remove({ id });
   }
 
   @Delete(':id/hard')
+  @Permissions('product:delete')
+  @Log({ module: '商品管理', action: '硬删除商品' })
   @ApiOperation({ summary: '硬删除商品' })
   async hardDelete(@Param('id') id: string) {
     return this.productService.hardDelete({ id });
   }
 
   @Patch('bulk-status')
+  @Permissions('product:update')
+  @Log({ module: '商品管理', action: '批量更新商品状态' })
   @ApiOperation({ summary: '批量更新商品状态（上架/下架）' })
   async bulkUpdateStatus(
     @Body() data: { ids: string[]; status: 'active' | 'inactive' },
@@ -151,6 +163,8 @@ export class AdminProductController {
   }
 
   @Patch('bulk-price')
+  @Permissions('product:update')
+  @Log({ module: '商品管理', action: '批量修改商品价格' })
   @ApiOperation({ summary: '批量修改商品价格' })
   async bulkUpdatePrice(
     @Body() data: { ids: string[]; price: number },

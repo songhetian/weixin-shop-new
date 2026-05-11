@@ -5,6 +5,10 @@ import { ProductService } from '../product/product.service';
 import { CartService } from '../cart/cart.service';
 import { Prisma } from '@prisma/client';
 
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
+import { EventsGateway } from '../events/events.gateway';
+
 @Injectable()
 export class OrderService {
   constructor(
@@ -12,6 +16,8 @@ export class OrderService {
     private inventoryService: InventoryService,
     private productService: ProductService,
     private cartService: CartService,
+    private eventsGateway: EventsGateway,
+    @InjectQueue('order') private orderQueue: Queue,
   ) {}
 
   /**
@@ -129,6 +135,20 @@ export class OrderService {
       if (cart) {
         await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
       }
+
+      // 5. 投递延时取消任务 (30分钟后执行)
+      await this.orderQueue.add('cancel-timeout', 
+        { orderId: order.id }, 
+        { delay: 30 * 60 * 1000, removeOnComplete: true }
+      );
+
+      // 6. 实时通知管理员
+      this.eventsGateway.notifyAdmins('new-order', {
+        orderId: order.id,
+        orderNo: order.orderNo,
+        amount: order.finalAmount,
+        customer: order.customerId,
+      });
 
       return order;
     });

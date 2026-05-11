@@ -12,14 +12,21 @@ export class OperationLogService {
 
   async findAll(params: { skip?: number; take?: number; adminId?: string }) {
     const { skip, take, adminId } = params;
-    return this.prisma.operationLog.findMany({
-      where: adminId ? { adminId } : {},
-      orderBy: { createdAt: 'desc' },
-      skip,
-      take,
-      include: {
-        admin: { select: { name: true, email: true } },
-      },
-    });
+    const where = adminId ? { adminId } : {};
+    
+    const [items, total] = await Promise.all([
+      this.prisma.operationLog.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take,
+        include: {
+          admin: { select: { name: true, email: true } },
+        },
+      }),
+      this.prisma.operationLog.count({ where }),
+    ]);
+
+    return { items, total };
   }
 }

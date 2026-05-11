@@ -1,11 +1,40 @@
 import { PageContainer, ProTable, ActionType, ProColumns } from '@ant-design/pro-components';
-import { Button, message, Popconfirm, Tag, Space } from 'antd';
+import { Button, message, Popconfirm, Tag, Space, Modal } from 'antd';
 import { queryProducts, deleteProduct } from '@/services/product';
-import { PlusOutlined } from '@ant-design/icons';
+import { auditInventory } from '@/services/inventory';
+import { PlusOutlined, AuditOutlined } from '@ant-design/icons';
 import { history } from 'umi';
+import React from 'react';
 
 export default function ProductList() {
   const actionRef = React.useRef<ActionType>();
+
+  const handleAudit = async (record: any) => {
+    try {
+      const res = await auditInventory(record.id);
+      if (res.consistent) {
+        message.success(`${record.name} 库存审计通过：数据一致`);
+      } else {
+        Modal.error({
+          title: '库存审计异常',
+          content: (
+            <div>
+              <p>商品：{record.name} 数据不一致！</p>
+              {res.issues.map((issue: any, index: number) => (
+                <div key={index} style={{ marginBottom: 8, padding: 8, background: '#fff1f0', border: '1px solid #ffccc7' }}>
+                  <Tag color="red">{issue.type}</Tag>
+                  <p>期望：{issue.expected}，实际：{issue.actual} (差异：{issue.diff})</p>
+                  {issue.skuName && <p>SKU: {issue.skuName}</p>}
+                </div>
+              ))}
+            </div>
+          ),
+        });
+      }
+    } catch (error) {
+      message.error('审计失败');
+    }
+  };
 
   const columns: ProColumns<any>[] = [
     {
@@ -38,6 +67,9 @@ export default function ProductList() {
       render: (_, record) => (
         <Space>
           <a onClick={() => history.push(`/products/edit/${record.id}`)}>编辑</a>
+          <a onClick={() => handleAudit(record)}>
+            <AuditOutlined /> 审计
+          </a>
           <Popconfirm
             title="确认删除该商品吗？"
             onConfirm={async () => {
@@ -52,6 +84,7 @@ export default function ProductList() {
       ),
     },
   ];
+
 
   return (
     <PageContainer>
@@ -70,6 +103,7 @@ export default function ProductList() {
           </Button>,
         ]}
         request={async (params) => {
+          // 在此处手动应用防抖逻辑或利用 ProTable 自带的 search 配置
           const data = await queryProducts({ ...params });
           return { data: data.items, total: data.total };
         }}
@@ -78,5 +112,3 @@ export default function ProductList() {
     </PageContainer>
   );
 }
-
-import React from 'react';

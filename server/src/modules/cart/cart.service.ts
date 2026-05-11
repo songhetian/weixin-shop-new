@@ -5,11 +5,18 @@ import { ProductService } from '../product/product.service';
 
 @Injectable()
 export class CartService {
+  private readonly CACHE_PREFIX = 'cart:';
+  private readonly CACHE_TTL = 120;
+
   constructor(
     private prisma: PrismaService,
     private redisService: RedisService,
     private productService: ProductService,
   ) {}
+
+  private async invalidateCache(customerId: string) {
+    await this.redisService.del(`${this.CACHE_PREFIX}${customerId}`);
+  }
 
   /**
    * 获取或创建用户的购物车 ID
@@ -80,6 +87,12 @@ export class CartService {
    * 获取购物车内容
    */
   async getCart(customerId: string) {
+    const cacheKey = `${this.CACHE_PREFIX}${customerId}`;
+    const cachedCart = await this.redisService.getJson(cacheKey);
+    if (cachedCart) {
+      return cachedCart;
+    }
+
     const cart = await this.prisma.cart.findUnique({
       where: { customerId },
       include: {
@@ -108,12 +121,9 @@ export class CartService {
       },
     });
 
-    if (!cart) {
-      return { items: [] };
-    }
-
-    // 可以在这里根据业务需求增加状态检查逻辑（例如标记已下架商品）
-    return cart;
+    const result = cart || { items: [] };
+    await this.redisService.setJson(cacheKey, result, this.CACHE_TTL);
+    return result;
   }
 
   /**
@@ -133,10 +143,12 @@ export class CartService {
       throw new NotFoundException('购物车商品不存在');
     }
 
-    return this.prisma.cartItem.update({
+    const result = await this.prisma.cartItem.update({
       where: { id: itemId },
       data: { quantity },
     });
+    await this.invalidateCache(customerId);
+    return result;
   }
 
   /**
@@ -152,9 +164,11 @@ export class CartService {
       throw new NotFoundException('购物车商品不存在');
     }
 
-    return this.prisma.cartItem.delete({
+    const result = await this.prisma.cartItem.delete({
       where: { id: itemId },
     });
+    await this.invalidateCache(customerId);
+    return result;
   }
 
   /**
@@ -166,9 +180,11 @@ export class CartService {
     });
 
     if (cart) {
-      return this.prisma.cartItem.deleteMany({
+      const result = await this.prisma.cartItem.deleteMany({
         where: { cartId: cart.id },
       });
+      await this.invalidateCache(customerId);
+      return result;
     }
   }
 }

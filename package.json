@@ -26,7 +26,7 @@
     "prepare": "husky install",
     "docker:up": "docker-compose up -d",
     "docker:down": "docker-compose down",
-    "docker:build": "docker-compose build"
+    "docker:dev": "docker-compose up -d db redis"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^6.0.0",

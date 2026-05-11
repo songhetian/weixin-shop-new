@@ -13,12 +13,24 @@ import {
 } from '@ant-design/pro-components';
 import { Card, message } from 'antd';
 import { useParams, history } from 'umi';
-import { useEffect } from 'react';
+import { useEffect, useCallback } from 'react';
 import { createProduct, updateProduct, queryProduct, queryCategories } from '@/services/product';
+import { throttle } from '@/utils/traffic-control';
 
 export default function ProductForm() {
   const { id } = useParams<{ id: string }>();
   const [form] = ProForm.useForm();
+
+  const handleSubmit = useCallback(throttle(async (values: any) => {
+    if (id) {
+      await updateProduct(id, values);
+      message.success('更新成功');
+    } else {
+      await createProduct(values);
+      message.success('创建成功');
+    }
+    history.push('/products/list');
+  }, 2000), [id]);
 
   useEffect(() => {
     if (id) {
@@ -31,16 +43,7 @@ export default function ProductForm() {
       <Card>
         <ProForm
           form={form}
-          onFinish={async (values) => {
-            if (id) {
-              await updateProduct(id, values);
-              message.success('更新成功');
-            } else {
-              await createProduct(values);
-              message.success('创建成功');
-            }
-            history.push('/products/list');
-          }}
+          onFinish={handleSubmit}
         >
           <ProFormText name="name" label="商品名称" rules={[{ required: true }]} />
           <ProFormGroup>

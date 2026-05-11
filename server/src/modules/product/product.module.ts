@@ -9,10 +9,11 @@ import { AdminCategoryController } from './admin-category.controller';
 import { SkuController } from './sku.controller';
 import { ProductBatchController } from './product-batch.controller';
 import { PrismaModule } from '../../common/prisma/prisma.module';
+import { RedisModule } from '../../common/redis/redis.module';
 import { TaskModule } from '../task/task.module';
 
 @Module({
-  imports: [PrismaModule, TaskModule],
+  imports: [PrismaModule, RedisModule, TaskModule],
   controllers: [
     AdminProductController,
     AdminCategoryController,

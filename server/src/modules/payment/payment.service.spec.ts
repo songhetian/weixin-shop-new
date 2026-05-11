@@ -30,9 +30,11 @@ const mockPrismaService = {
     update: jest.fn().mockResolvedValue(mockOrder),
   },
   refundRecord: {
-    create: jest.fn().mockResolvedValue({ id: 'ref1' }),
+    aggregate: jest.fn().mockResolvedValue({ _sum: { actualAmount: null } }),
+    create: jest.fn().mockResolvedValue({ id: 'ref1', refundNo: 'REF1' }),
     update: jest.fn().mockResolvedValue({ id: 'ref1' }),
-  }
+    findUnique: jest.fn().mockResolvedValue({ id: 'ref1', status: 'success' }),
+  },
 };
 
 const mockOrderService = {
@@ -81,6 +83,36 @@ describe('PaymentService', () => {
       expect(result.code).toBe('SUCCESS');
       expect(prisma.payment.update).toHaveBeenCalled();
       expect(prisma.order.update).toHaveBeenCalled();
+    });
+  });
+
+  describe('refund', () => {
+    it('should allow partial refund when payment succeeded', async () => {
+      (prisma.payment.findUnique as jest.Mock).mockResolvedValueOnce({
+        ...mockPayment,
+        status: 'success',
+        amount: new Prisma.Decimal(100),
+        order: mockOrder,
+      });
+
+      await service.refund({ orderId: 'o1', amount: 30, reason: 'partial' });
+
+      expect(prisma.refundRecord.create).toHaveBeenCalled();
+      expect(prisma.refundRecord.update).toHaveBeenCalled();
+    });
+
+    it('should reject when cumulative refund would exceed paid amount', async () => {
+      (prisma.payment.findUnique as jest.Mock).mockResolvedValueOnce({
+        ...mockPayment,
+        status: 'success',
+        amount: new Prisma.Decimal(100),
+        order: mockOrder,
+      });
+      (prisma.refundRecord.aggregate as jest.Mock).mockResolvedValueOnce({
+        _sum: { actualAmount: new Prisma.Decimal(80) },
+      });
+
+      await expect(service.refund({ orderId: 'o1', amount: 30 })).rejects.toThrow();
     });
   });
 });

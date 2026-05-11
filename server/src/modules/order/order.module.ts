@@ -6,9 +6,18 @@ import { PrismaModule } from '../../common/prisma/prisma.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { ProductModule } from '../product/product.module';
 import { CartModule } from '../cart/cart.module';
+import { BullModule } from '@nestjs/bullmq';
 
 @Module({
-  imports: [PrismaModule, InventoryModule, ProductModule, CartModule],
+  imports: [
+    PrismaModule,
+    InventoryModule,
+    ProductModule,
+    CartModule,
+    BullModule.registerQueue({
+      name: 'order',
+    }),
+  ],
   controllers: [OrderController, AdminOrderController],
   providers: [OrderService],
   exports: [OrderService],

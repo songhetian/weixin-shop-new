@@ -13,6 +13,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagg
 import { CartService } from './cart.service';
 import { AddToCartDto, UpdateCartItemDto } from './dto/cart.dto';
 import { CustomerAuthGuard } from '../auth/guards/customer-auth.guard';
+import { Idempotent } from '../../common/decorators/idempotent.decorator';
 
 @ApiTags('小程序端 - 购物车')
 @ApiBearerAuth()
@@ -22,6 +23,12 @@ export class CartController {
   constructor(private readonly cartService: CartService) {}
 
   @Post('add')
+  @Idempotent({
+    prefix: 'store-cart-add',
+    ttl: 60,
+    message: '加购请求已处理，请勿重复点击',
+    missingKeyMessage: '加入购物车需携带幂等请求头 X-Idempotency-Key',
+  })
   @ApiOperation({ summary: '加入购物车' })
   @ApiResponse({
     status: 201,

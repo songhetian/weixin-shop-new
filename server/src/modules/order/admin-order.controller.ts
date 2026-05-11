@@ -37,20 +37,27 @@ export class AdminOrderController {
   }
 
   @Get(':id')
+  @Permissions('order:view')
   @ApiOperation({ summary: '获取订单详情' })
   async findOne(@Param('id') id: string) {
     return this.orderService.findOne(id);
   }
 
   @Patch(':id/ship')
+  @Permissions('order:ship')
   @ApiOperation({ summary: '订单发货' })
   async ship(@Param('id') id: string, @Body() dto: ShipOrderDto) {
     return this.orderService.ship(id, dto);
   }
 
   @Patch(':id/cancel')
+  @Permissions('order:update')
   @ApiOperation({ summary: '取消订单（后台）' })
   async cancel(@Param('id') id: string, @Body('reason') reason: string) {
+    return this.orderService.cancel(id, reason);
+  }
+}
+eason') reason: string) {
     return this.orderService.cancel(id, reason);
   }
 }

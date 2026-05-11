@@ -65,6 +65,7 @@ export default defineConfig({
       name: '订单管理',
       path: '/orders',
       icon: 'OrderedListOutlined',
+      access: 'canViewOrders',
       routes: [
         {
           name: '订单列表',
@@ -105,6 +106,7 @@ export default defineConfig({
       name: '用户管理',
       path: '/users',
       icon: 'UserOutlined',
+      access: 'canManageUsers',
       routes: [
         {
           name: '用户列表',
@@ -161,13 +163,23 @@ export default defineConfig({
           path: '/system/logs',
           component: './System/Logs',
         },
+        {
+          name: '在线客服',
+          path: '/system/chat',
+          component: './System/Chat',
+        },
+        {
+          name: '自动回复配置',
+          path: '/system/chat-config',
+          component: './System/Chat/Config',
+        },
       ],
     },
   ],
   npmClient: 'npm',
   proxy: {
     '/api': {
-      target: 'http://localhost:9000',
+      target: `http://localhost:${process.env.SERVER_PORT || 3000}`,
       changeOrigin: true,
     },
   },

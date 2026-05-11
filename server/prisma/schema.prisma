@@ -41,6 +41,7 @@ model Customer {
   tags                   UserTag[]
   pointTransactions      PointTransaction[]
   campaignParticipations CampaignParticipation[]
+  chatSessions           ChatSession[]
 
   @@index([phone])
   @@index([isInternal])
@@ -68,6 +69,7 @@ model Admin {
   importTasks       ImportTask[]
   exportTasks       ExportTask[]
   mediaLibrary      MediaLibrary[]
+  chatSessions      ChatSession[]
 
   @@index([email])
   @@index([roleId])
@@ -186,7 +188,7 @@ model Order {
   orderNo        String    @unique @map("order_no") // 订单编号
   customerId     String    @map("customer_id")
   customer       Customer  @relation(fields: [customerId], references: [id])
-  status         String    @default("pending") // 订单状态：pending（待支付）、paid（已支付）、shipped（已发货）、completed（已完成）、cancelled（已取消）
+  status         String    @default("pending") // 订单状态：pending、paid、shipped、completed、cancelled、refunded（实付已全额退回）
   totalAmount    Decimal   @map("total_amount") @db.Decimal(10, 2) // 商品总金额
   discountAmount Decimal   @default(0) @map("discount_amount") @db.Decimal(10, 2) // 优惠金额
   shippingFee    Decimal   @default(0) @map("shipping_fee") @db.Decimal(10, 2) // 运费
@@ -230,8 +232,9 @@ model OrderItem {
   thumbnail String? // 商品图片（快照）
   price     Decimal     @db.Decimal(10, 2) // 单价（快照）
   quantity  Int // 数量
-  subtotal  Decimal     @db.Decimal(10, 2) // 小计
-  createdAt DateTime    @default(now()) @map("created_at")
+  subtotal         Decimal     @db.Decimal(10, 2) // 小计
+  returnedQuantity Int         @default(0) @map("returned_quantity") // 已退货入库数量（多次部分退累加）
+  createdAt        DateTime    @default(now()) @map("created_at")
 
   @@index([orderId])
   @@index([productId])
@@ -436,6 +439,8 @@ model AfterSale {
   rejectReason     String?   @map("reject_reason") // 拒绝理由
   returnExpressId  String?   @map("return_express_id") // 退货快递公司 ID
   returnTrackingNo String?   @map("return_tracking_no") // 退货物流单号
+  // return_lines: [{ orderItemId, quantity }]，空则创建时按「整单剩余可退数量」展开
+  returnLines      Json?     @map("return_lines")
   refundedAt       DateTime? @map("refunded_at") // 退款时间
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
@@ -905,7 +910,55 @@ model ExportTask {
   @@map("export_tasks")
 }
 
-// ==================== 数据分析相关模型 ====================
+// ==================== 客服系统相关模型 ====================
+
+// 聊天会话表
+model ChatSession {
+  id           String        @id @default(cuid())
+  customerId   String        @map("customer_id")
+  customer     Customer      @relation(fields: [customerId], references: [id])
+  adminId      String?       @map("admin_id")
+  admin        Admin?        @relation(fields: [adminId], references: [id])
+  lastMessage  String?       @map("last_message") @db.Text
+  unreadCount  Int           @default(0) @map("unread_count")
+  status       String        @default("active") // active, closed
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  messages     ChatMessage[]
+
+  @@unique([customerId, adminId])
+  @@index([customerId])
+  @@index([adminId])
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id         String      @id @default(cuid())
+  sessionId  String      @map("session_id")
+  session    ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  senderType String      @map("sender_type")
+  senderId   String      @map("sender_id")
+  type       String
+  content    String      @db.Text
+  metadata   Json?
+  isRead     Boolean     @default(false) @map("is_read")
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  @@index([sessionId])
+  @@index([createdAt])
+  @@map("chat_messages")
+}
+
+// 聊天配置表
+model ChatConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique // welcome_message, auto_reply_rules
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("chat_configs")
+}
 
 // 用户行为记录表
 model UserBehavior {

@@ -26,7 +26,12 @@ async function bootstrap() {
     origin: corsOrigin,
     credentials: configService.get('CORS_CREDENTIALS', 'true') === 'true',
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Requested-With',
+      'X-Idempotency-Key',
+    ],
   });
 
   // 全局验证管道
@@ -76,11 +81,11 @@ async function bootstrap() {
       },
     });
 
-    console.log(`📚 Swagger 文档地址: http://localhost:${configService.get('PORT', 9000)}/api-docs`);
+    console.log(`📚 Swagger 文档地址: http://localhost:${configService.get('SERVER_PORT', 3000)}/api-docs`);
   }
 
   // 启动应用
-  const port = configService.get('PORT', 9000);
+  const port = configService.get('SERVER_PORT', 3000);
   await app.listen(port, '0.0.0.0');
 
   console.log(`🚀 服务端启动成功: http://localhost:${port}/${apiPrefix}`);

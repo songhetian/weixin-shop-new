@@ -1,0 +1,264 @@
+.chatContainer {
+  display: flex;
+  height: calc(100vh - 200px);
+  background: #fff;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+.sidebar {
+  width: 300px;
+  border-right: 1px solid #f0f0f0;
+  display: flex;
+  flex-direction: column;
+
+  .sidebarHeader {
+    padding: 16px;
+    border-bottom: 1px solid #f0f0f0;
+    font-weight: bold;
+    color: #000;
+  }
+
+  .sidebarToolbar {
+    padding: 0 12px 12px;
+    border-bottom: 1px solid #f0f0f0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .sessionFilter {
+    width: 100%;
+  }
+
+  .rangeRow {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .rangeLabel {
+    font-size: 12px;
+  }
+
+  .sessionRangePicker {
+    width: 100%;
+  }
+
+  .sidebarEmpty {
+    padding: 32px 16px;
+  }
+
+  .sessionList {
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .sessionItem {
+    padding: 12px 16px;
+    cursor: pointer;
+    border-bottom: 1px solid #f9f9f9;
+    transition: background 0.3s;
+
+    &:hover {
+      background: #f5f5f5;
+    }
+
+    &.active {
+      background: #e6f7ff;
+    }
+  }
+}
+
+.sidebarState {
+  padding: 12px 12px 0;
+}
+
+.sessionLastMessage {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chatMain {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #f5f5f5;
+
+  .chatHeader {
+    padding: 16px;
+    background: #fff;
+    border-bottom: 1px solid #f0f0f0;
+    font-weight: bold;
+    color: #000;
+  }
+
+  .messageArea {
+    flex: 1;
+    padding: 20px;
+    overflow-y: auto;
+  }
+  .messageState {
+    padding: 12px 0;
+    color: #999;
+  }
+
+  .messageRow {
+    display: flex;
+    margin-bottom: 20px;
+
+    &.admin {
+      flex-direction: row-reverse;
+      .messageContent {
+        background: #1890ff;
+        color: #fff;
+        margin-right: 10px;
+      }
+      .time {
+        text-align: right;
+      }
+    }
+
+    &.customer {
+      .messageContent {
+        background: #fff;
+        color: #333;
+        margin-left: 10px;
+      }
+      .time {
+        text-align: left;
+      }
+    }
+
+    .messageAvatar {
+      flex-shrink: 0;
+    }
+
+    .messageContent {
+      max-width: 60%;
+      padding: 10px 16px;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+      word-break: break-all;
+    }
+
+    .bizCard {
+      width: 240px;
+      border-radius: 8px;
+      .cardBody {
+        display: flex;
+      }
+      .thumb {
+        width: 60px;
+        height: 60px;
+        border-radius: 4px;
+        margin-right: 10px;
+      }
+      .title {
+        font-weight: bold;
+        font-size: 14px;
+      }
+      .price {
+        color: #ff4d4f;
+      }
+    }
+
+    .time {
+      font-size: 12px;
+      color: #999;
+      margin-top: 4px;
+    }
+
+  }
+
+  .deliveryMeta {
+    font-size: 12px;
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+
+  .deliveryMetaAdmin {
+    text-align: right;
+  }
+
+  .retryBtn {
+    padding: 0;
+    height: auto;
+    line-height: 1.4;
+  }
+
+  .inputArea {
+    padding: 20px;
+    background: #fff;
+    border-top: 1px solid #f0f0f0;
+
+    .textArea {
+      margin-bottom: 10px;
+      border-radius: 8px;
+    }
+
+    .btnWrapper {
+      text-align: right;
+    }
+  }
+}
+
+.messageBody {
+  max-width: 60%;
+}
+
+.richCard {
+  width: 240px;
+  border-radius: 8px;
+}
+
+.richCardRow {
+  display: flex;
+}
+
+.richThumb {
+  width: 60px;
+  height: 60px;
+  border-radius: 4px;
+  margin-right: 10px;
+  object-fit: cover;
+  background: #f5f5f5;
+}
+
+.richInfo {
+  min-width: 0;
+}
+
+.richTitle {
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.richPrice {
+  color: #ff4d4f;
+}
+
+.richDivider {
+  margin: 8px 0;
+}
+
+.orderTitle {
+  font-weight: 700;
+}
+
+.orderAmount {
+  margin: 8px 0;
+}
+
+.emptyState {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #999;
+}

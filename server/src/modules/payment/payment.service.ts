@@ -4,6 +4,13 @@ import { OrderService } from '../order/order.service';
 import { Prisma } from '@prisma/client';
 import * as crypto from 'crypto';
 
+export interface RefundParams {
+  orderId: string;
+  amount?: number;
+  reason?: string;
+  afterSaleId?: string;
+}
+
 @Injectable()
 export class PaymentService {
   constructor(
@@ -11,19 +18,15 @@ export class PaymentService {
     private orderService: OrderService,
   ) {}
 
-  /**
-   * 创建支付记录并生成微信支付参数
-   */
   async createPayment(orderId: string, customerId: string) {
     const order = await this.orderService.findOne(orderId);
     if (!order || order.customerId !== customerId) {
-      throw new NotFoundException('订单不存在');
+      throw new NotFoundException('Order not found');
     }
     if (order.status !== 'pending') {
-      throw new BadRequestException('订单状态异常，无法支付');
+      throw new BadRequestException('Invalid order status for payment');
     }
 
-    // 1. 检查是否已有支付记录
     let payment = await this.prisma.payment.findUnique({
       where: { orderId },
     });
@@ -40,9 +43,7 @@ export class PaymentService {
       });
     }
 
-    // 2. 模拟生成微信支付参数 (JSAPI)
-    // 实际应调用微信 SDK: wxpay.transactions_jsapi({...})
-    const payParams = {
+    return {
       appId: 'mock_appid',
       timeStamp: Math.floor(Date.now() / 1000).toString(),
       nonceStr: crypto.randomBytes(16).toString('hex'),
@@ -50,25 +51,56 @@ export class PaymentService {
       signType: 'RSA',
       paySign: 'mock_signature',
     };
-
-    return payParams;
   }
 
-  /**
-   * 处理微信支付回调
-   */
+  async mockPay(orderId: string, customerId: string) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new BadRequestException('Mock pay is disabled in production');
+    }
+
+    const order = await this.orderService.findOne(orderId);
+    if (!order || order.customerId !== customerId) {
+      throw new NotFoundException('Order not found');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.payment.upsert({
+        where: { orderId },
+        update: {
+          status: 'success',
+          paidAt: new Date(),
+          transactionId: `mock_tx_${Date.now()}`,
+        },
+        create: {
+          orderId,
+          paymentNo: `PAY_MOCK_${Date.now()}`,
+          method: 'mock',
+          amount: order.finalAmount,
+          status: 'success',
+          paidAt: new Date(),
+          transactionId: `mock_tx_${Date.now()}`,
+        },
+      });
+
+      return tx.order.update({
+        where: { id: orderId },
+        data: {
+          status: 'paid',
+          paidAt: new Date(),
+          paymentMethod: 'mock',
+        },
+      });
+    });
+  }
+
   async handleWechatCallback(notifyData: any) {
-    // 1. 验证签名 (实际应使用微信 SDK 验证)
-    // 2. 解析数据
     const { out_trade_no, transaction_id, trade_state } = notifyData;
-    // out_trade_no 对应我们的 paymentNo
 
     if (trade_state !== 'SUCCESS') {
       return { code: 'FAIL', message: 'Payment failed' };
     }
 
     return this.prisma.$transaction(async (tx) => {
-      // 3. 更新支付记录状态
       const payment = await tx.payment.findUnique({
         where: { paymentNo: out_trade_no },
       });
@@ -86,7 +118,6 @@ export class PaymentService {
         },
       });
 
-      // 4. 更新订单状态
       await tx.order.update({
         where: { id: payment.orderId },
         data: {
@@ -101,51 +132,83 @@ export class PaymentService {
   }
 
   /**
-   * 发起退款
+   * ??? Prisma ?????????????????????????
    */
-  async refund(orderId: string, amount?: number, reason?: string) {
-    const payment = await this.prisma.payment.findUnique({
+  async refundInTransaction(tx: Prisma.TransactionClient, params: RefundParams) {
+    const { orderId, reason, afterSaleId } = params;
+    const payment = await tx.payment.findUnique({
       where: { orderId },
       include: { order: true },
     });
 
     if (!payment || payment.status !== 'success') {
-      throw new BadRequestException('未找到成功的支付记录，无法退款');
+      throw new BadRequestException('No successful payment for this order; cannot refund');
     }
 
-    const refundAmount = amount || Number(payment.amount);
-
-    return this.prisma.$transaction(async (tx) => {
-      // 1. 创建退款记录
-      const refundRecord = await tx.refundRecord.create({
-        data: {
-          refundNo: `REF${Date.now()}${Math.floor(Math.random() * 1000)}`,
-          orderId,
-          refundAmount: new Prisma.Decimal(refundAmount),
-          actualAmount: new Prisma.Decimal(refundAmount),
-          method: 'wechat',
-          status: 'pending',
-          reason: reason || '用户申请退款',
-        },
-      });
-
-      // 2. 调用微信退款 API (Mocked)
-      // 实际应调用微信 SDK: wxpay.refunds({...})
-      
-      // 3. 更新退款记录和订单状态
-      await tx.refundRecord.update({
-        where: { id: refundRecord.id },
-        data: {
-          status: 'success',
-          thirdPartyNo: `mock_refund_id_${refundRecord.refundNo}`,
-          completedAt: new Date(),
-        },
-      });
-
-      // 如果是全额退款，可以考虑更新订单状态为已取消或已退款
-      // 具体的业务逻辑根据售后流程定
-
-      return refundRecord;
+    const paidTotal = new Prisma.Decimal(payment.amount);
+    const agg = await tx.refundRecord.aggregate({
+      where: { orderId, status: 'success' },
+      _sum: { actualAmount: true },
     });
+    const alreadyRefunded = new Prisma.Decimal(agg._sum.actualAmount ?? 0);
+    const remaining = paidTotal.minus(alreadyRefunded);
+
+    if (remaining.lte(0)) {
+      throw new BadRequestException('Order payment is already fully refunded');
+    }
+
+    let refundAmountDec: Prisma.Decimal;
+    if (params.amount != null && !Number.isNaN(Number(params.amount))) {
+      refundAmountDec = new Prisma.Decimal(params.amount);
+    } else {
+      refundAmountDec = remaining;
+    }
+
+    if (refundAmountDec.lte(0)) {
+      throw new BadRequestException('Refund amount must be positive');
+    }
+    if (refundAmountDec.gt(remaining)) {
+      throw new BadRequestException(
+        `Refund exceeds remaining refundable amount (${remaining.toString()} yuan)`,
+      );
+    }
+
+    const refundRecord = await tx.refundRecord.create({
+      data: {
+        refundNo: `REF${Date.now()}${Math.floor(Math.random() * 1000)}`,
+        orderId,
+        afterSaleId: afterSaleId ?? null,
+        refundAmount: refundAmountDec,
+        actualAmount: refundAmountDec,
+        refundFee: new Prisma.Decimal(0),
+        method: 'wechat',
+        status: 'pending',
+        reason: reason || 'Customer refund request',
+      },
+    });
+
+    await tx.refundRecord.update({
+      where: { id: refundRecord.id },
+      data: {
+        status: 'success',
+        thirdPartyNo: `mock_refund_id_${refundRecord.refundNo}`,
+        completedAt: new Date(),
+        processedAt: new Date(),
+      },
+    });
+
+    const newTotalRefunded = alreadyRefunded.plus(refundAmountDec);
+    if (newTotalRefunded.gte(paidTotal)) {
+      await tx.order.update({
+        where: { id: orderId },
+        data: { status: 'refunded' },
+      });
+    }
+
+    return tx.refundRecord.findUnique({ where: { id: refundRecord.id } });
+  }
+
+  async refund(params: RefundParams) {
+    return this.prisma.$transaction((tx) => this.refundInTransaction(tx, params));
   }
 }

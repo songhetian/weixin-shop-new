@@ -82,6 +82,7 @@ export class LogisticsAdminController {
   constructor(
     private readonly expressCompanyService: ExpressCompanyService,
     private readonly shippingTemplateService: ShippingTemplateService,
+    private readonly logisticsService: LogisticsService,
   ) {}
 
   @Post('express-companies')
@@ -106,5 +107,11 @@ export class LogisticsAdminController {
   @ApiOperation({ summary: '获取运费模板列表' })
   async findAllTemplates() {
     return this.shippingTemplateService.findAll();
+  }
+
+  @Post('shipments/:id/intercept')
+  @ApiOperation({ summary: '物流拦截' })
+  async intercept(@Param('id') id: string, @Body('reason') reason: string) {
+    return this.logisticsService.intercept(id, reason);
   }
 }

@@ -14,6 +14,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagg
 import { OrderService } from './order.service';
 import { CreateOrderDto } from './dto/order.dto';
 import { CustomerAuthGuard } from '../auth/guards/customer-auth.guard';
+import { Idempotent } from '../../common/decorators/idempotent.decorator';
 
 @ApiTags('小程序端 - 订单')
 @ApiBearerAuth()
@@ -23,6 +24,12 @@ export class OrderController {
   constructor(private readonly orderService: OrderService) {}
 
   @Post()
+  @Idempotent({
+    prefix: 'store-order-create',
+    ttl: 180,
+    message: '订单正在创建或已创建，请勿重复提交',
+    missingKeyMessage: '创建订单需携带幂等请求头 X-Idempotency-Key',
+  })
   @ApiOperation({ summary: '创建订单' })
   async create(@Body() dto: CreateOrderDto, @Req() req: any) {
     return this.orderService.create(req.user.id, dto);
