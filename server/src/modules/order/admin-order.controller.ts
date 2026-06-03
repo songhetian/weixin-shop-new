@@ -1,17 +1,9 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Param,
-  Query,
-  UseGuards,
-  Patch,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, UseGuards, Patch } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { OrderService } from './order.service';
 import { ShipOrderDto } from './dto/order.dto';
 import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
+import { Permissions } from '../auth/decorators/permissions.decorator';
 
 @ApiTags('管理端 - 订单管理')
 @ApiBearerAuth()
@@ -54,10 +46,6 @@ export class AdminOrderController {
   @Permissions('order:update')
   @ApiOperation({ summary: '取消订单（后台）' })
   async cancel(@Param('id') id: string, @Body('reason') reason: string) {
-    return this.orderService.cancel(id, reason);
-  }
-}
-eason') reason: string) {
     return this.orderService.cancel(id, reason);
   }
 }

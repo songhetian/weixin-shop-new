@@ -1,7 +1,13 @@
-import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { Prisma } from '@prisma/client';
+import { Decimal } from '@prisma/client/runtime/library';
 import { PaymentService } from '../payment/payment.service';
 
 export type ReturnLine = { orderItemId: string; quantity: number };
@@ -38,8 +44,8 @@ export class AfterSalesService {
       throw new BadRequestException('当前订单状态不支持售后申请');
     }
 
-    const finalAmount = new Prisma.Decimal(order.finalAmount);
-    const requested = new Prisma.Decimal(data.refundAmount);
+    const finalAmount = new Decimal(order.finalAmount);
+    const requested = new Decimal(data.refundAmount);
 
     this.assertWithinPlatformAfterSaleWindow(order);
     this.assertAfterSaleTypeForOrder(order, data.type, requested);
@@ -55,7 +61,7 @@ export class AfterSalesService {
       },
       _sum: { refundAmount: true },
     });
-    const alreadyRequested = new Prisma.Decimal(existing._sum.refundAmount ?? 0);
+    const alreadyRequested = new Decimal(existing._sum.refundAmount ?? 0);
     if (alreadyRequested.add(requested).gt(finalAmount)) {
       throw new BadRequestException(
         '该订单已申请的退款总额将超过实付金额，请调整本次退款金额或等待其他售后处理完成',
@@ -84,20 +90,20 @@ export class AfterSalesService {
   ): Promise<ReturnLine[]> {
     if (!raw || (Array.isArray(raw) && (raw as unknown[]).length === 0)) {
       return order.items
-        .filter((i) => i.quantity - (i.returnedQuantity ?? 0) > 0)
-        .map((i) => ({
+        .filter(i => i.quantity - (i.returnedQuantity ?? 0) > 0)
+        .map(i => ({
           orderItemId: i.id,
           quantity: i.quantity - (i.returnedQuantity ?? 0),
         }));
     }
 
     const arr = raw as ReturnLine[];
-    const ids = new Set(arr.map((l) => l.orderItemId));
+    const ids = new Set(arr.map(l => l.orderItemId));
     if (ids.size !== arr.length) {
       throw new BadRequestException('returnLines 中 orderItemId 不能重复');
     }
     for (const line of arr) {
-      const item = order.items.find((x) => x.id === line.orderItemId);
+      const item = order.items.find(x => x.id === line.orderItemId);
       if (!item) {
         throw new BadRequestException(`订单中不存在行项: ${line.orderItemId}`);
       }
@@ -157,11 +163,11 @@ export class AfterSalesService {
    * completed：禁止「全额仅退款」；允许部分仅退款、退货退款。
    */
   private assertAfterSaleTypeForOrder(
-    order: { status: string; finalAmount: Prisma.Decimal },
+    order: { status: string; finalAmount: Decimal },
     afterSaleType: string,
-    refundAmount: Prisma.Decimal,
+    refundAmount: Decimal,
   ): void {
-    const final = new Prisma.Decimal(order.finalAmount);
+    const final = new Decimal(order.finalAmount);
     if (order.status === 'completed' && afterSaleType === 'refund_only') {
       if (!refundAmount.lt(final)) {
         throw new BadRequestException(
@@ -184,11 +190,7 @@ export class AfterSalesService {
       });
       if (!order) throw new NotFoundException('关联订单不存在');
       this.assertWithinPlatformAfterSaleWindow(order);
-      this.assertAfterSaleTypeForOrder(
-        order,
-        afterSale.type,
-        new Prisma.Decimal(afterSale.refundAmount),
-      );
+      this.assertAfterSaleTypeForOrder(order, afterSale.type, new Decimal(afterSale.refundAmount));
     }
 
     if (status === 'rejected') {
@@ -201,7 +203,7 @@ export class AfterSalesService {
       });
     }
 
-    await this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async tx => {
       await tx.afterSale.update({
         where: { id },
         data: {
@@ -295,7 +297,7 @@ export class AfterSalesService {
       throw new BadRequestException('售后单缺少退货行数据，请重新创建售后或联系技术处理');
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async tx => {
       await this.restoreStockForReturnLines(tx, afterSale.order, lines, afterSale.id);
 
       await this.paymentService.refundInTransaction(tx, {
@@ -322,7 +324,7 @@ export class AfterSalesService {
     afterSaleId: string,
   ) {
     for (const line of lines) {
-      const item = order.items.find((i) => i.id === line.orderItemId);
+      const item = order.items.find(i => i.id === line.orderItemId);
       if (!item) {
         throw new BadRequestException(`无效订单行: ${line.orderItemId}`);
       }
@@ -378,4 +380,3 @@ export class AfterSalesService {
     }
   }
 }
-

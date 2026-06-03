@@ -5,9 +5,11 @@ import { auditInventory } from '@/services/inventory';
 import { PlusOutlined, AuditOutlined } from '@ant-design/icons';
 import { history } from 'umi';
 import React from 'react';
+import { useAccess } from '@/hooks/useAccess';
 
 export default function ProductList() {
   const actionRef = React.useRef<ActionType>();
+  const { canAudit } = useAccess();
 
   const handleAudit = async (record: any) => {
     try {
@@ -21,7 +23,7 @@ export default function ProductList() {
             <div>
               <p>商品：{record.name} 数据不一致！</p>
               {res.issues.map((issue: any, index: number) => (
-                <div key={index} style={{ marginBottom: 8, padding: 8, background: '#fff1f0', border: '1px solid #ffccc7' }}>
+                <div key={index} className="leixi-p-8 leixi-mb-8" style={{ background: '#fff1f0', border: '1px solid #ffccc7' }}>
                   <Tag color="red">{issue.type}</Tag>
                   <p>期望：{issue.expected}，实际：{issue.actual} (差异：{issue.diff})</p>
                   {issue.skuName && <p>SKU: {issue.skuName}</p>}
@@ -67,9 +69,11 @@ export default function ProductList() {
       render: (_, record) => (
         <Space>
           <a onClick={() => history.push(`/products/edit/${record.id}`)}>编辑</a>
-          <a onClick={() => handleAudit(record)}>
-            <AuditOutlined /> 审计
-          </a>
+          {canAudit && (
+            <a onClick={() => handleAudit(record)}>
+              <AuditOutlined /> 审计
+            </a>
+          )}
           <Popconfirm
             title="确认删除该商品吗？"
             onConfirm={async () => {
@@ -78,7 +82,7 @@ export default function ProductList() {
               actionRef.current?.reload();
             }}
           >
-            <a style={{ color: 'red' }}>删除</a>
+            <a className="leixi-link-danger">删除</a>
           </Popconfirm>
         </Space>
       ),

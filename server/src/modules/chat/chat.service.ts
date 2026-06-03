@@ -42,11 +42,19 @@ export class ChatService {
     }
 
     // 3. 将最后一条消息缓存到 Redis (用于快速获取会话列表)
-    const sessionCacheKey = this.redis.generateKey(this.REDIS_CHAT_PREFIX, 'session', params.sessionId);
-    await this.redis.setJson(sessionCacheKey, {
-      lastMessage: params.type === 'text' ? params.content : `[${params.type}]`,
-      updatedAt: new Date(),
-    }, 86400); // 缓存 24 小时
+    const sessionCacheKey = this.redis.generateKey(
+      this.REDIS_CHAT_PREFIX,
+      'session',
+      params.sessionId,
+    );
+    await this.redis.setJson(
+      sessionCacheKey,
+      {
+        lastMessage: params.type === 'text' ? params.content : `[${params.type}]`,
+        updatedAt: new Date(),
+      },
+      86400,
+    ); // 缓存 24 小时
 
     // 4. 将持久化任务推入消息队列 (Write-Behind)
     await this.chatQueue.add('persist-message', params, {
@@ -88,48 +96,6 @@ export class ChatService {
   }
 
   /**
-   * 发送消息 (优化：Redis 计数 + 异步入库)
-   */
-  async sendMessage(params: {
-    sessionId: string;
-    senderType: 'customer' | 'admin';
-    senderId: string;
-    type: 'text' | 'image' | 'product' | 'order';
-    content: string;
-    metadata?: any;
-  }) {
-    const { sessionId, senderType, senderId, type, content, metadata } = params;
-
-    // 1. 在 Redis 中增加未读计数 (如果发送者不是管理员，则增加管理员的未读数)
-    if (senderType === 'customer') {
-      const unreadKey = this.redis.generateKey(this.REDIS_CHAT_PREFIX, 'unread', sessionId);
-      await this.redis.incr(unreadKey);
-    }
-
-    // 2. 将最后一条消息缓存到 Redis (用于快速获取会话列表)
-    const sessionCacheKey = this.redis.generateKey(this.REDIS_CHAT_PREFIX, 'session', sessionId);
-    await this.redis.setJson(sessionCacheKey, {
-      lastMessage: type === 'text' ? content : `[${type}]`,
-      updatedAt: new Date(),
-    }, 86400); // 缓存 24 小时
-
-    // 3. 将持久化任务推入消息队列 (Write-Behind)
-    await this.chatQueue.add('persist-message', params, {
-      removeOnComplete: true,
-      attempts: 3,
-      backoff: { type: 'exponential', delay: 1000 },
-    });
-
-    // 返回临时消息对象，用于即时展示
-    return {
-      id: `temp_${Date.now()}`,
-      ...params,
-      isRead: false,
-      createdAt: new Date(),
-    };
-  }
-
-  /**
    * 获取会话消息历史
    */
   async getMessages(sessionId: string, skip = 0, take = 20) {
@@ -159,7 +125,7 @@ export class ChatService {
 
     // 从 Redis 填充实时未读数
     const enhancedSessions = await Promise.all(
-      sessions.map(async (s) => {
+      sessions.map(async s => {
         const unreadKey = this.redis.generateKey(this.REDIS_CHAT_PREFIX, 'unread', s.id);
         const unreadCount = await this.redis.get(unreadKey);
         return {

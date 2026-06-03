@@ -1,19 +1,27 @@
-import { PageContainer, ProTable, ProColumns } from '@ant-design/pro-components';
-import { Tag, Space } from 'antd';
+import {
+  PageContainer,
+  ProTable,
+  ProColumns,
+} from '@ant-design/pro-components';
+import { Space, Typography } from 'antd';
 import { queryOrders } from '@/services/order';
 import { history } from 'umi';
+
+const { Text } = Typography;
 
 export default function OrderList() {
   const columns: ProColumns<any>[] = [
     {
       title: '订单编号',
       dataIndex: 'orderNo',
+      render: (text) => <Text className="leixi-text-primary">{text}</Text>,
     },
     {
       title: '实付金额',
       dataIndex: 'finalAmount',
       valueType: 'money',
       search: false,
+      render: (text) => <Text className="leixi-text-secondary">{text}</Text>,
     },
     {
       title: '订单状态',
@@ -31,13 +39,16 @@ export default function OrderList() {
       dataIndex: 'createdAt',
       valueType: 'dateTime',
       search: false,
+      render: (text) => <Text className="leixi-text-secondary">{text}</Text>,
     },
     {
       title: '操作',
       valueType: 'option',
       render: (_, record) => (
         <Space>
-          <a onClick={() => history.push(`/orders/detail/${record.id}`)}>详情</a>
+          <a onClick={() => history.push(`/orders/detail/${record.id}`)}>
+            详情
+          </a>
         </Space>
       ),
     },
@@ -45,16 +56,28 @@ export default function OrderList() {
 
   return (
     <PageContainer>
-      <ProTable<any>
-        headerTitle="订单列表"
-        rowKey="id"
-        search={{ labelWidth: 'auto' }}
-        request={async (params) => {
-          const data = await queryOrders({ ...params });
-          return { data: data.items, total: data.total };
-        }}
-        columns={columns}
-      />
+      <div className="leixi-search-area">
+        <ProTable<any>
+          headerTitle="订单列表"
+          rowKey="id"
+          search={{
+            labelWidth: 'auto',
+            filterType: 'query',
+          }}
+          request={async (params) => {
+            
+            const { current, pageSize, ...rest } = params;
+            const data = await queryOrders({
+              page: current || 1,
+              pageSize: pageSize || 10,
+              ...rest,
+            });
+            return { data: data.data, total: data.meta.total };
+          }}
+          columns={columns}
+          tableStyle={{ borderRadius: '8px', overflow: 'hidden' }}
+        />
+      </div>
     </PageContainer>
   );
 }

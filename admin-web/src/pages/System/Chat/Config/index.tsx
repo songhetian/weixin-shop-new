@@ -2,9 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { PageContainer, ProForm, ProFormTextArea, ProFormText } from '@ant-design/pro-components';
 import { Card, message } from 'antd';
 import { request } from 'umi';
+import { useAccessGuard } from '@/hooks/useAccessGuard';
 
 const ChatConfig: React.FC = () => {
+  const { isAdmin } = useAccessGuard();
   const [form] = ProForm.useForm();
+
+  if (!isAdmin) return null;
 
   useEffect(() => {
     request('/api/chat/config').then((res) => {

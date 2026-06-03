@@ -96,7 +96,7 @@ model Role {
 // 商品分类表
 model Category {
   id        String     @id @default(cuid())
-  name      String // 分类名称
+  name      String     @unique// 分类名称
   parentId  String?    @map("parent_id") // 父分类 ID（一级分类为 null）
   parent    Category?  @relation("CategoryToCategory", fields: [parentId], references: [id])
   children  Category[] @relation("CategoryToCategory")
@@ -326,7 +326,7 @@ model Shipment {
 // 运费模板表
 model ShippingTemplate {
   id                    String   @id @default(cuid())
-  name                  String // 模板名称
+  name                  String   @unique// 模板名称
   type                  String // 计费方式：weight（按重量）、quantity（按件数）、fixed（固定运费）
   rules                 Json // 运费规则（JSON 数组）
   freeShippingThreshold Decimal? @map("free_shipping_threshold") @db.Decimal(10, 2) // 满额包邮金额

@@ -5,6 +5,8 @@ COPY package*.json ./
 COPY server/package*.json ./server/
 RUN npm install
 COPY . .
+# Generate Prisma Client before building
+RUN npx prisma generate --schema=server/prisma/schema.prisma
 RUN npm run build --workspace=server
 
 FROM node:20-alpine

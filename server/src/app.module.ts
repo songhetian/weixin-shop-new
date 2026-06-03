@@ -10,6 +10,7 @@ import { PrismaModule } from './common/prisma/prisma.module';
 import { RedisModule } from './common/redis/redis.module';
 import { OperationLogInterceptor } from './common/interceptors/operation-log.interceptor';
 import { IdempotentInterceptor } from './common/interceptors/idempotent.interceptor';
+import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { AuthModule } from './modules/auth/auth.module';
 import { ProductModule } from './modules/product/product.module';
@@ -137,8 +138,6 @@ import { validate } from './config/env.validation';
 })
 export class AppModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer
-      .apply(SanitizeMiddleware)
-      .forRoutes({ path: '*', method: RequestMethod.ALL });
+    consumer.apply(SanitizeMiddleware).forRoutes({ path: '*', method: RequestMethod.ALL });
   }
 }

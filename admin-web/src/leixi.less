@@ -1,13 +1,11 @@
 /**
  * 雷犀系统 UI 标准规范 (LeiXi UI Standards)
- * 物理缝合 44px 高度与颜色锁定
  */
 
 // 搜索筛选区域全局规范
 .leixi-search-area {
   margin-bottom: 16px;
 
-  // 统一所有输入框、选择器、按钮的高度为 44px
   :deep(.ant-form-item-control-input),
   :deep(.ant-input),
   :deep(.ant-select-selector),
@@ -18,34 +16,30 @@
     display: flex !important;
     align-items: center !important;
   }
-
-  // 快捷日期按钮组锁定边框
-  .leixi-date-quick-group {
-    border: 1px solid #64748b !important; // slate-500
-    height: 44px;
-    border-radius: 4px;
-    overflow: hidden;
-  }
 }
 
-// 字体加深规范
-.leixi-text-primary {
-  color: #000000 !important;
-  font-weight: 700 !important; // font-bold
-}
+// 字体加深与颜色规范
+.leixi-text-primary { color: #000000 !important; font-weight: 700 !important; }
+.leixi-text-secondary { color: #64748b !important; }
+.leixi-text-muted { color: #475569 !important; }
+.leixi-text-danger { color: #ff4d4f !important; }
 
-.leixi-text-secondary {
-  color: #64748b !important; // slate-500
-}
-
-.leixi-text-muted {
-  color: #475569 !important; // slate-600
-}
+// 间距工具类
+.leixi-mt-16 { margin-top: 16px; }
+.leixi-mb-8  { margin-bottom: 8px; }
+.leixi-mb-16 { margin-bottom: 16px; }
+.leixi-p-8   { padding: 8px; }
 
 // 卡片与分组容器
 .leixi-card {
   border-radius: 8px;
-  border: 1px solid #e2e8f0; // slate-200
+  border: 1px solid #e2e8f0;
   overflow: hidden;
   background: #ffffff;
+}
+
+// 危险操作链接
+.leixi-link-danger {
+  color: #ff4d4f !important;
+  cursor: pointer;
 }
