@@ -50,12 +50,7 @@ export class AuthController {
   @ApiResponse({ status: 200, description: '登录成功，返回 Token 和管理员信息' })
   @ApiResponse({ status: 401, description: '邮箱或密码错误' })
   async adminLogin(@Body() dto: AdminLoginDto) {
-    const result = await this.authService.adminLogin(dto);
-    return {
-      code: 0,
-      message: '登录成功',
-      data: result,
-    };
+    return this.authService.adminLogin(dto);
   }
 
   /**
@@ -68,12 +63,7 @@ export class AuthController {
   @ApiOperation({ summary: '刷新管理员 Token' })
   @ApiResponse({ status: 200, description: '刷新成功' })
   async adminRefreshToken(@Body() dto: RefreshTokenDto) {
-    const result = await this.authService.refreshToken(dto.refreshToken);
-    return {
-      code: 0,
-      message: '刷新成功',
-      data: result,
-    };
+    return this.authService.refreshToken(dto.refreshToken);
   }
 
   /**
@@ -86,7 +76,7 @@ export class AuthController {
   @ApiOperation({ summary: '获取当前管理员信息' })
   @ApiResponse({ status: 200, description: '获取成功' })
   async getAdminProfile(@CurrentUser() user: any) {
-    const admin = await this.authService['prisma'].admin.findUnique({
+    return this.authService['prisma'].admin.findUnique({
       where: { id: user.userId },
       select: {
         id: true,
@@ -105,12 +95,6 @@ export class AuthController {
         },
       },
     });
-
-    return {
-      code: 0,
-      message: '获取成功',
-      data: admin,
-    };
   }
 
   // ======================== 用户认证接口 ========================
@@ -128,12 +112,7 @@ export class AuthController {
   })
   @ApiResponse({ status: 200, description: '登录成功，返回 Token 和用户信息' })
   async wechatLogin(@Body() dto: WechatLoginDto) {
-    const result = await this.authService.wechatLogin(dto);
-    return {
-      code: 0,
-      message: result.isNewUser ? '注册并登录成功' : '登录成功',
-      data: result,
-    };
+    return this.authService.wechatLogin(dto);
   }
 
   /**
@@ -150,12 +129,7 @@ export class AuthController {
   @ApiResponse({ status: 200, description: '登录成功，返回 Token 和用户信息' })
   @ApiResponse({ status: 400, description: '验证码错误或已过期' })
   async phoneLogin(@Body() dto: PhoneLoginDto) {
-    const result = await this.authService.phoneLogin(dto);
-    return {
-      code: 0,
-      message: result.isNewUser ? '注册并登录成功' : '登录成功',
-      data: result,
-    };
+    return this.authService.phoneLogin(dto);
   }
 
   /**
@@ -171,13 +145,7 @@ export class AuthController {
   })
   @ApiResponse({ status: 200, description: '发送成功' })
   async sendSms(@Body() dto: SendSmsDto) {
-    const result = await this.wechatService.sendSmsCode(dto.phone);
-    return {
-      code: 0,
-      message: '验证码已发送',
-      // 开发环境返回验证码，生产环境不返回
-      data: result,
-    };
+    return this.wechatService.sendSmsCode(dto.phone);
   }
 
   /**
@@ -190,12 +158,7 @@ export class AuthController {
   @ApiOperation({ summary: '刷新用户 Token' })
   @ApiResponse({ status: 200, description: '刷新成功' })
   async customerRefreshToken(@Body() dto: RefreshTokenDto) {
-    const result = await this.authService.refreshToken(dto.refreshToken);
-    return {
-      code: 0,
-      message: '刷新成功',
-      data: result,
-    };
+    return this.authService.refreshToken(dto.refreshToken);
   }
 
   /**
@@ -208,7 +171,7 @@ export class AuthController {
   @ApiOperation({ summary: '获取当前用户信息' })
   @ApiResponse({ status: 200, description: '获取成功' })
   async getCustomerProfile(@CurrentUser() user: any) {
-    const customer = await this.authService['prisma'].customer.findUnique({
+    return this.authService['prisma'].customer.findUnique({
       where: { id: user.userId },
       select: {
         id: true,
@@ -219,11 +182,5 @@ export class AuthController {
         createdAt: true,
       },
     });
-
-    return {
-      code: 0,
-      message: '获取成功',
-      data: customer,
-    };
   }
 }

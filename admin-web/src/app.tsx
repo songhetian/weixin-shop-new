@@ -3,9 +3,24 @@
  */
 
 import type { RuntimeConfig } from '@umijs/max';
+import { App } from 'antd';
+import { history } from '@umijs/max';
 import { requestConfig } from './utils/request';
 import { queryCurrentUser } from './services/user';
 import type { CurrentUser } from './types';
+import { antdUtils } from './utils/antd';
+
+/**
+ * Antd 静态配置组件
+ * 用于在非 React 组件中使用 antd 的消息提示
+ */
+const AntdStaticConfig = () => {
+  const { message, notification, modal } = App.useApp();
+  antdUtils.setMessage(message);
+  antdUtils.setNotification(notification);
+  antdUtils.setModal(modal);
+  return null;
+};
 
 /**
  * 全局初始化数据
@@ -49,12 +64,19 @@ export const layout: RuntimeConfig['layout'] = ({ initialState }) => {
     menu: {
       locale: false,
     },
+    childrenRender: (children) => (
+      <>
+        <AntdStaticConfig />
+        {children}
+      </>
+    ),
     rightContentRender: () => null,
     onPageChange: () => {
-      const { location } = window;
-      // 如果没有登录，重定向到 login
+      // 使用从 @umijs/max 导入的全局 history 实例
+      const { location } = history;
+      // 如果没有登录，且不在登录页，重定向到 login
       if (!initialState?.currentUser && location.pathname !== '/user/login') {
-        window.location.href = '/user/login';
+        history.push('/user/login');
       }
     },
     ...initialState?.settings,

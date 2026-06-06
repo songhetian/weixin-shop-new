@@ -13,6 +13,7 @@ import { WechatService } from './wechat.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { PrismaModule } from '../../common/prisma/prisma.module';
 import { RedisModule } from '../../common/redis/redis.module';
+import { AliyunSmsService } from '../../common/sms/aliyun-sms.service';
 
 @Module({
   imports: [
@@ -33,7 +34,7 @@ import { RedisModule } from '../../common/redis/redis.module';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, WechatService, JwtStrategy],
+  providers: [AuthService, WechatService, JwtStrategy, AliyunSmsService],
   exports: [AuthService, WechatService, JwtModule, PassportModule],
 })
 export class AuthModule {}

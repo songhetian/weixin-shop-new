@@ -4,9 +4,12 @@
 
 // 通用响应格式
 export interface ApiResponse<T = any> {
-  code: number;
-  message: string;
+  success: boolean;
   data: T;
+  code?: number;
+  message?: string;
+  errorCode?: string;
+  errorMessage?: string;
   meta?: {
     page?: number;
     pageSize?: number;

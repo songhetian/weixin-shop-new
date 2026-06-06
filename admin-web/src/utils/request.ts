@@ -3,7 +3,8 @@
  * 基于 UmiJS request 配置请求拦截器和响应拦截器
  */
 
-import { message } from 'antd';
+import { msg } from './antd';
+import { history } from '@umijs/max';
 import type { RequestOptions } from 'umi';
 
 // Token 存储键
@@ -33,61 +34,34 @@ export const clearToken = (): void => {
 /**
  * 请求拦截器
  */
-const requestInterceptor = (url: string, options: any) => {
+const requestInterceptor = (config: any) => {
   const token = getToken();
 
-  // 添加 Authorization 头
-  const headers = {
-    ...options.headers,
-  };
-
   if (token) {
-    headers.Authorization = `Bearer ${token}`;
+    config.headers = {
+      ...config.headers,
+      Authorization: `Bearer ${token}`,
+    };
   }
 
-  return {
-    url,
-    options: {
-      ...options,
-      headers,
-    },
-  };
+  return config;
 };
 
 /**
  * 响应拦截器
  */
-const responseInterceptor = async (response: Response) => {
-  const data = await response.clone().json();
+const responseInterceptor = (response: any) => {
+  const { data } = response;
 
-  // 请求成功
-  if (response.ok && data.code === 200) {
-    return data;
+  // 业务错误处理
+  // 后端返回格式为 { success: boolean, data: any, errorMessage?: string }
+  if (data && data.success === false) {
+    const { errorMessage } = data;
+    msg.error(errorMessage || '请求失败');
+    throw new Error(errorMessage || 'Request failed');
   }
 
-  // Token 失效，跳转登录页
-  if (response.status === 401 || data.code === 401) {
-    message.error('登录已过期，请重新登录');
-    clearToken();
-    window.location.href = '/user/login';
-    throw new Error('Unauthorized');
-  }
-
-  // 权限不足
-  if (response.status === 403 || data.code === 403) {
-    message.error('权限不足，无法访问');
-    throw new Error('Forbidden');
-  }
-
-  // 业务错误
-  if (data.code !== 200) {
-    message.error(data.message || '请求失败');
-    throw new Error(data.message || 'Request failed');
-  }
-
-  // 其他错误
-  message.error('请求失败，请稍后重试');
-  throw new Error('Request failed');
+  return response;
 };
 
 /**
@@ -97,23 +71,37 @@ const errorHandler = (error: any) => {
   const { response } = error;
 
   if (!response) {
-    message.error('网络异常，请检查网络连接');
-    return;
+    msg.error('网络异常，请检查网络连接');
+    throw error;
   }
 
-  // 已在响应拦截器中处理
-  if (response.status === 401 || response.status === 403) {
-    return;
+  const { status, data } = response;
+
+  // Token 失效，跳转登录页
+  if (status === 401) {
+    msg.error('登录已过期，请重新登录');
+    clearToken();
+    if (window.location.pathname !== '/user/login') {
+      history.push('/user/login');
+    }
+    throw error;
+  }
+
+  // 权限不足
+  if (status === 403) {
+    msg.error('权限不足，无法访问');
+    throw error;
   }
 
   // 服务器错误
-  if (response.status >= 500) {
-    message.error('服务器错误，请稍后重试');
-    return;
+  if (status >= 500) {
+    msg.error('服务器错误，请稍后重试');
+  } else {
+    // 其他 HTTP 错误
+    msg.error(data?.errorMessage || data?.message || '请求失败，请稍后重试');
   }
 
-  // 其他错误
-  message.error('请求失败，请稍后重试');
+  throw error;
 };
 
 /**

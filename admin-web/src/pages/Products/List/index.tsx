@@ -4,12 +4,14 @@ import { queryProducts, deleteProduct } from '@/services/product';
 import { auditInventory } from '@/services/inventory';
 import { PlusOutlined, AuditOutlined } from '@ant-design/icons';
 import { history } from 'umi';
-import React from 'react';
+import React, { useState } from 'react';
 import { useAccess } from '@/hooks/useAccess';
+import LeixiSearch from '@/components/LeixiSearch';
 
 export default function ProductList() {
   const actionRef = React.useRef<ActionType>();
   const { canAudit } = useAccess();
+  const [searchParams, setSearchParams] = useState({});
 
   const handleAudit = async (record: any) => {
     try {
@@ -92,11 +94,21 @@ export default function ProductList() {
 
   return (
     <PageContainer>
+      <LeixiSearch 
+        onSearch={(values) => {
+          setSearchParams(values);
+          actionRef.current?.reload();
+        }}
+        onReset={() => {
+          setSearchParams({});
+          actionRef.current?.reload();
+        }}
+      />
       <ProTable<any>
         headerTitle="商品列表"
         actionRef={actionRef}
         rowKey="id"
-        search={{ labelWidth: 'auto' }}
+        search={false}
         toolBarRender={() => [
           <Button
             type="primary"
@@ -106,9 +118,9 @@ export default function ProductList() {
             <PlusOutlined /> 新建商品
           </Button>,
         ]}
+        params={searchParams}
         request={async (params) => {
-          // 在此处手动应用防抖逻辑或利用 ProTable 自带的 search 配置
-          const data = await queryProducts({ ...params });
+          const data = await queryProducts({ ...params, ...searchParams });
           return { data: data.items, total: data.total };
         }}
         columns={columns}

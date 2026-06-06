@@ -72,6 +72,11 @@ export const useUserStore = defineStore('user', () => {
     uni.removeStorageSync('userInfo');
   }
 
+  // 为兼容 request.ts 的调用
+  function clearUserInfo() {
+      logout();
+  }
+
   /**
    * 更新用户信息
    */
@@ -98,6 +103,7 @@ export const useUserStore = defineStore('user', () => {
     setUserInfo,
     login,
     logout,
+    clearUserInfo,
     updateUserInfo,
   };
 });

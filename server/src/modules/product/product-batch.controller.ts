@@ -10,6 +10,7 @@ import {
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ProductImportService } from './product-import.service';
 import { ProductExportService } from './product-export.service';
+import { ProductService } from './product.service';
 import { TaskService } from '../task/task.service';
 import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
 
@@ -21,6 +22,7 @@ export class ProductBatchController {
   constructor(
     private readonly productImportService: ProductImportService,
     private readonly productExportService: ProductExportService,
+    private readonly productService: ProductService,
     private readonly taskService: TaskService,
   ) {}
 
@@ -70,5 +72,21 @@ export class ProductBatchController {
   @ApiOperation({ summary: '查询导出任务状态' })
   async getExportStatus(@Param('id') id: string) {
     return this.taskService.getExportTask(id);
+  }
+
+  @Post('bulk-status/async')
+  @ApiOperation({ summary: '启动批量更新状态异步任务' })
+  async startBulkStatusUpdate(@Body() data: { ids: string[]; status: 'active' | 'inactive' }, @Req() req: any) {
+    const adminId = req.user.id;
+    const task = await this.taskService.createTask({
+      taskNo: `BULK-STATUS-${Date.now()}`,
+      type: 'product_bulk_update',
+      operatorId: adminId,
+    });
+
+    // 启动异步逻辑
+    this.productService.bulkUpdateStatusAsync(task.id, data);
+
+    return task;
   }
 }

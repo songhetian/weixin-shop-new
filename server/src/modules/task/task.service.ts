@@ -46,4 +46,31 @@ export class TaskService {
       where: { id },
     });
   }
+
+  // 通用任务管理
+  async createTask(data: { taskNo: string; type: string; operatorId: string }) {
+    // 假设用 ExportTask 模型作为通用任务模型，或者如果需要可以新创建一个 Task 模型
+    // 这里为了复用，暂时沿用 ImportTask 模型，仅做演示
+    return this.prisma.importTask.create({
+      data: {
+        taskNo: data.taskNo,
+        type: data.type,
+        filename: 'bulk-update',
+        fileUrl: '',
+        totalRows: 0,
+        operator: { connect: { id: data.operatorId } },
+      },
+    });
+  }
+
+  async updateTaskStatus(id: string, status: string, result?: any) {
+    return this.prisma.importTask.update({
+      where: { id },
+      data: {
+        status,
+        completedAt: status === 'completed' || status === 'failed' ? new Date() : undefined,
+        errorSummary: result,
+      },
+    });
+  }
 }

@@ -152,4 +152,19 @@ export class ProductService {
 
     return result;
   }
+
+  /**
+   * 异步批量更新商品状态
+   */
+  async bulkUpdateStatusAsync(
+    taskId: string,
+    data: { ids: string[]; status: 'active' | 'inactive' },
+  ) {
+    // 使用 updateMany 进行批量更新
+    const result = await this.prisma.product.updateMany({
+      where: { id: { in: data.ids } },
+      data: { status: data.status },
+    });
+    return result.count;
+  }
 }

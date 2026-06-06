@@ -1,12 +1,80 @@
-import { PageContainer } from '@ant-design/pro-components';
-import { Card } from 'antd';
+/**
+ * 快递公司管理
+ */
+import React, { useRef } from 'react';
+import { PageContainer, ProTable, ActionType, ProColumns } from '@ant-design/pro-components';
+import { Button, message, Popconfirm, Space } from 'antd';
+import { PlusOutlined } from '@ant-design/icons';
+import { request } from 'umi';
 
-export default function Express() {
+export default function ExpressList() {
+  const actionRef = useRef<ActionType>();
+
+  const columns: ProColumns<any>[] = [
+    {
+      title: '公司名称',
+      dataIndex: 'name',
+    },
+    {
+      title: '编码',
+      dataIndex: 'code',
+    },
+    {
+      title: '客服电话',
+      dataIndex: 'phone',
+      search: false,
+    },
+    {
+      title: '是否启用',
+      dataIndex: 'isActive',
+      valueEnum: {
+        true: { text: '是', status: 'Success' },
+        false: { text: '否', status: 'Default' },
+      },
+    },
+    {
+      title: '操作',
+      valueType: 'option',
+      render: (_, record) => (
+        <Space>
+          <a onClick={() => message.info('编辑功能开发中...')}>编辑</a>
+          <Popconfirm
+            title="确定删除此快递公司吗？"
+            onConfirm={async () => {
+              await request(`/api/admin/logistics/express-companies/${record.id}`, { method: 'DELETE' });
+              message.success('删除成功');
+              actionRef.current?.reload();
+            }}
+          >
+            <a className="leixi-link-danger">删除</a>
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
+
   return (
     <PageContainer>
-      <Card>
-        <p>快递公司管理页面 - 待实现</p>
-      </Card>
+      <ProTable<any>
+        headerTitle="快递公司列表"
+        actionRef={actionRef}
+        rowKey="id"
+        search={false}
+        toolBarRender={() => [
+          <Button
+            type="primary"
+            key="primary"
+            onClick={() => message.info('新建功能开发中...')}
+          >
+            <PlusOutlined /> 新建快递公司
+          </Button>,
+        ]}
+        request={async () => {
+          const res = await request('/api/admin/logistics/express-companies', { method: 'GET' });
+          return { data: res.data, success: true };
+        }}
+        columns={columns}
+      />
     </PageContainer>
   );
 }

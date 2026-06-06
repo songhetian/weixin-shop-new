@@ -44,11 +44,11 @@ export class OperationLogInterceptor implements NestInterceptor {
           const content = logOptions.content || this.generateContent(request, logOptions);
           
           await this.logService.create({
-            adminId: user.sub, // 假设 JWT payload 中 sub 是管理员 ID
+            admin: { connect: { id: user.sub } }, // 使用正确的关联字段
             module: logOptions.module,
             action: logOptions.action,
             content: content,
-            ip: ip || '0.0.0.0',
+            ip: request.ip,
           });
         } catch (error) {
           this.logger.warn(`记录操作日志失败: ${error.message}`);

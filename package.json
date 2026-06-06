@@ -9,10 +9,11 @@
     "miniprogram"
   ],
   "scripts": {
-    "dev": "concurrently \"npm run dev:server\" \"npm run dev:admin\" \"npm run dev:mini\"",
+    "dev": "concurrently --kill-others \"npm run dev:server\" \"npm run dev:admin\" \"npm run dev:mini\"",
+    "predev": "echo 'Checking dependencies...' && (ls node_modules/concurrently > /dev/null 2>&1 || (echo 'Missing concurrently. Running npm install...' && npm install))",
     "dev:server": "cd server && npm run start:dev",
     "dev:admin": "cd admin-web && npm run dev",
-    "dev:mini": "cd miniprogram && npm run dev",
+    "dev:mini": "cd miniprogram && npm run dev:mp-weixin",
     "build": "npm run build:server && npm run build:admin && npm run build:mini",
     "build:server": "cd server && npm run build",
     "build:admin": "cd admin-web && npm run build",

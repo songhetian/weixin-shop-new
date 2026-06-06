@@ -8,7 +8,7 @@ export class AppController {
   constructor(private readonly appService: AppService) {}
 
   @Get()
-  @ApiOperation({ summary: '系统健康检查' })
+  @ApiOperation({ summary: '系统状态检查' })
   @ApiResponse({
     status: 200,
     description: '系统运行正常',
@@ -22,34 +22,7 @@ export class AppController {
       },
     },
   })
-  getHealth() {
+  getSystemStatus() {
     return this.appService.getHealth();
-  }
-
-  @Get('health')
-  @ApiOperation({ summary: '详细健康检查' })
-  @ApiResponse({
-    status: 200,
-    description: '系统详细状态',
-    schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', example: 'ok' },
-        timestamp: { type: 'string' },
-        uptime: { type: 'number' },
-        memory: {
-          type: 'object',
-          properties: {
-            used: { type: 'number' },
-            total: { type: 'number' },
-          },
-        },
-        database: { type: 'string', example: 'connected' },
-        redis: { type: 'string', example: 'connected' },
-      },
-    },
-  })
-  getDetailedHealth() {
-    return this.appService.getDetailedHealth();
   }
 }

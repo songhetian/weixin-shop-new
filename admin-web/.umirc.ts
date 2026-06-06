@@ -1,7 +1,9 @@
 import { defineConfig } from '@umijs/max';
 
 export default defineConfig({
-  antd: {},
+  antd: {
+    appConfig: {},
+  },
   access: {},
   model: {},
   initialState: {},
@@ -179,8 +181,9 @@ export default defineConfig({
   npmClient: 'npm',
   proxy: {
     '/api': {
-      target: `http://localhost:${process.env.SERVER_PORT || 3000}`,
+      target: 'http://localhost:3000',
       changeOrigin: true,
+      pathRewrite: { '^/api': '/api/v1' },
     },
   },
   fastRefresh: true,

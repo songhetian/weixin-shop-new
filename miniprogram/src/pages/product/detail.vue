@@ -28,25 +28,41 @@
         <view v-if="imageBroken" class="banner-fallback">暂无图片</view>
       </view>
       <view class="info-card">
-        <view class="price">¥{{ product.price }}</view>
-        <view class="title text-ellipsis-2">{{ product.name }}</view>
-        <view v-if="product.description" class="desc text-ellipsis-2">{{ product.description }}</view>
+        <view class="price-section">
+          <text class="currency">¥</text>
+          <text class="price-val">{{ product.price }}</text>
+        </view>
+        <view class="title">{{ product.name }}</view>
+        <view v-if="product.description" class="desc">{{ product.description }}</view>
       </view>
 
       <view class="footer">
         <view class="icon-group">
           <view class="icon-item jd-clickable" @click="goToChat">
+            <view class="icon-placeholder">💬</view>
             <text>客服</text>
           </view>
           <view class="icon-item jd-clickable" @click="goToCart">
+            <view class="icon-placeholder">🛒</view>
             <text>购物车</text>
           </view>
         </view>
         <view class="btn-group">
-          <NutButton type="warning" class="jd-clickable" :loading="cartSubmitting" @click="handleAddToCart">
+          <NutButton 
+            type="warning" 
+            class="jd-clickable btn-cart" 
+            :loading="cartSubmitting" 
+            @click="handleAddToCart"
+          >
             加入购物车
           </NutButton>
-          <NutButton type="primary" class="jd-clickable" @click="buyNow">立即购买</NutButton>
+          <NutButton 
+            type="primary" 
+            class="jd-clickable btn-buy" 
+            @click="buyNow"
+          >
+            立即购买
+          </NutButton>
         </view>
       </view>
     </template>
@@ -132,6 +148,8 @@ const buyNow = () => {
 </script>
 
 <style lang="scss" scoped>
+@import '@/styles/variables.scss';
+
 .product-detail {
   padding-bottom: 120rpx;
   background-color: #f5f5f5;
@@ -156,26 +174,15 @@ const buyNow = () => {
     border-radius: 8rpx;
     background: #eee;
     margin-bottom: 20rpx;
-    &--price {
-      width: 40%;
-      height: 48rpx;
-    }
-    &--title {
-      width: 92%;
-    }
-    &--short {
-      width: 55%;
-    }
+    &--price { width: 40%; height: 48rpx; }
+    &--title { width: 92%; }
+    &--short { width: 55%; }
   }
 }
 
 @keyframes sk {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 .banner-wrap {
@@ -206,22 +213,30 @@ const buyNow = () => {
   background: #fff;
   padding: 30rpx;
   margin-bottom: 20rpx;
-  .price {
-    color: #fa2c19;
-    font-size: 48rpx;
-    font-weight: bold;
+  
+  .price-section {
+    color: $jd-red;
     margin-bottom: 20rpx;
+    display: flex;
+    align-items: baseline;
+    
+    .currency { font-size: 32rpx; font-weight: bold; margin-right: 4rpx; }
+    .price-val { font-size: 56rpx; font-weight: 900; }
   }
+  
   .title {
-    font-size: 32rpx;
-    font-weight: bold;
-    color: #333;
+    font-size: 34rpx; // 17pt
+    font-weight: 900;
+    color: #000000;
     margin-bottom: 15rpx;
+    line-height: 1.4;
   }
+  
   .desc {
-    font-size: 26rpx;
-    color: #666;
+    font-size: 28rpx;
+    color: #64748b; // slate-500
     line-height: 1.6;
+    font-weight: 500;
   }
 }
 
@@ -234,23 +249,31 @@ const buyNow = () => {
   background: #fff;
   display: flex;
   align-items: center;
-  padding: 12rpx 20rpx;
+  padding: 12rpx 24rpx;
   padding-bottom: calc(12rpx + env(safe-area-inset-bottom));
   box-shadow: 0 -2rpx 10rpx rgba(0, 0, 0, 0.05);
+  z-index: 100;
 }
 
 .icon-group {
   display: flex;
-  margin-right: 30rpx;
+  margin-right: 20rpx;
   .icon-item {
     display: flex;
     flex-direction: column;
     align-items: center;
-    margin-right: 40rpx;
+    justify-content: center;
+    margin-right: 32rpx;
+    
+    .icon-placeholder {
+        font-size: 40rpx;
+        margin-bottom: 4rpx;
+    }
+    
     text {
-      font-size: 20rpx;
-      color: #666;
-      margin-top: 5rpx;
+      font-size: 22rpx;
+      color: #334155; // slate-700
+      font-weight: bold;
     }
   }
 }
@@ -258,10 +281,23 @@ const buyNow = () => {
 .btn-group {
   flex: 1;
   display: flex;
-  gap: 20rpx;
+  gap: 16rpx;
+  
   :deep(.nut-button) {
     flex: 1;
+    height: 88rpx !important; // 44pt
+    font-weight: 900 !important;
+    border: none !important;
+  }
+  
+  .btn-cart {
+    background: #FFB000 !important; // JD Orange/Yellow for add to cart
+    color: #fff !important;
+  }
+  
+  .btn-buy {
+    background: $jd-red !important;
+    color: #fff !important;
   }
 }
-
 </style>

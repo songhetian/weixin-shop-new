@@ -1,15 +1,20 @@
+import React, { useRef } from 'react';
 import {
   PageContainer,
   ProTable,
   ProColumns,
+  ActionType,
 } from '@ant-design/pro-components';
 import { Space, Typography } from 'antd';
 import { queryOrders } from '@/services/order';
 import { history } from 'umi';
+import LeixiSearch from '@/components/LeixiSearch';
 
 const { Text } = Typography;
 
 export default function OrderList() {
+  const actionRef = useRef<ActionType>();
+
   const columns: ProColumns<any>[] = [
     {
       title: '订单编号',
@@ -56,28 +61,27 @@ export default function OrderList() {
 
   return (
     <PageContainer>
-      <div className="leixi-search-area">
-        <ProTable<any>
-          headerTitle="订单列表"
-          rowKey="id"
-          search={{
-            labelWidth: 'auto',
-            filterType: 'query',
-          }}
-          request={async (params) => {
-            
-            const { current, pageSize, ...rest } = params;
-            const data = await queryOrders({
-              page: current || 1,
-              pageSize: pageSize || 10,
-              ...rest,
-            });
-            return { data: data.data, total: data.meta.total };
-          }}
-          columns={columns}
-          tableStyle={{ borderRadius: '8px', overflow: 'hidden' }}
-        />
-      </div>
+      <LeixiSearch 
+        onSearch={(params) => actionRef.current?.reloadAndRest?.()} 
+        onReset={() => actionRef.current?.reloadAndRest?.()} 
+      />
+      <ProTable<any>
+        headerTitle="订单列表"
+        actionRef={actionRef}
+        rowKey="id"
+        search={false}
+        request={async (params) => {
+          const { current, pageSize, ...rest } = params;
+          const data = await queryOrders({
+            page: current || 1,
+            pageSize: pageSize || 10,
+            ...rest,
+          });
+          return { data: data.data, total: data.meta.total };
+        }}
+        columns={columns}
+        tableStyle={{ borderRadius: '8px', overflow: 'hidden' }}
+      />
     </PageContainer>
   );
 }

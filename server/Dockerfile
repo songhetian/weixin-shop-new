@@ -12,7 +12,7 @@ RUN npm run build --workspace=server
 FROM node:20-alpine
 WORKDIR /app
 COPY --from=builder /app/server/dist ./dist
-COPY --from=builder /app/server/node_modules ./node_modules
+COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/server/package*.json ./
 EXPOSE 3000
 CMD ["node", "dist/main"]

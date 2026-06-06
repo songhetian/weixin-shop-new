@@ -32,7 +32,9 @@ export interface LoginRequest {
 
 // 登录响应
 export interface LoginResponse {
-  token: string;
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
   admin: Admin;
 }
 

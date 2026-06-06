@@ -29,6 +29,16 @@ export class AfterSalesService {
    * 退货退款：pending → returning → confirm-return → completed
    * 仅退款：pending → 审核通过即退款 → completed
    */
+  async findAll(query: { customerId?: string }) {
+    return this.prisma.afterSale.findMany({
+      where: {
+        ...(query.customerId ? { order: { customerId: query.customerId } } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      include: { order: true },
+    });
+  }
+
   async create(customerId: string, data: any) {
     const orderId = data.order.connect.id as string;
     const order = await this.prisma.order.findUnique({
@@ -38,10 +48,6 @@ export class AfterSalesService {
 
     if (!order || order.customerId !== customerId) {
       throw new NotFoundException('订单不存在或无权操作');
-    }
-
-    if (!['paid', 'shipped', 'completed'].includes(order.status)) {
-      throw new BadRequestException('当前订单状态不支持售后申请');
     }
 
     const finalAmount = new Decimal(order.finalAmount);

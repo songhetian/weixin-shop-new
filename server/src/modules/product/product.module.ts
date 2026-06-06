@@ -5,6 +5,7 @@ import { SkuService } from './sku.service';
 import { ProductImportService } from './product-import.service';
 import { ProductExportService } from './product-export.service';
 import { AdminProductController } from './admin-product.controller';
+import { StoreProductController } from './store-product.controller';
 import { AdminCategoryController } from './admin-category.controller';
 import { SkuController } from './sku.controller';
 import { ProductBatchController } from './product-batch.controller';
@@ -16,6 +17,7 @@ import { TaskModule } from '../task/task.module';
   imports: [PrismaModule, RedisModule, TaskModule],
   controllers: [
     AdminProductController,
+    StoreProductController,
     AdminCategoryController,
     SkuController,
     ProductBatchController,

@@ -5,10 +5,10 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { LoginForm, ProFormText } from '@ant-design/pro-components';
 import { useModel, useNavigate } from '@umijs/max';
-import { message } from 'antd';
 import { useState } from 'react';
 import { login } from '@/services/user';
 import { setToken } from '@/utils/request';
+import { msg } from '@/utils/antd';
 import styles from './index.less';
 
 export default function Login() {
@@ -23,10 +23,10 @@ export default function Login() {
     setLoading(true);
     try {
       const result = await login(values);
-      message.success('登录成功');
+      msg.success('登录成功');
 
       // 保存 Token
-      setToken(result.token);
+      setToken(result.accessToken);
 
       // 获取用户信息
       await setInitialState((s: any) => ({

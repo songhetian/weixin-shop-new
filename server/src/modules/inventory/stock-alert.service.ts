@@ -1,11 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { AliyunSmsService } from '../../common/sms/aliyun-sms.service';
 
 @Injectable()
 export class StockAlertService {
   private readonly logger = new Logger(StockAlertService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private aliyunSmsService: AliyunSmsService,
+  ) {}
 
   /**
    * 检查库存预警
@@ -90,7 +94,14 @@ export class StockAlertService {
       },
     });
 
-    // TODO: 发送通知（微信、邮件等）
+    // 发送短信通知管理员
+    const adminPhone = process.env.ADMIN_ALERT_PHONE;
+    if (adminPhone) {
+        await this.aliyunSmsService.sendSms(adminPhone, process.env.ALIYUN_SMS_ALERT_TEMPLATE_CODE || '', {
+            type: params.alertType,
+            stock: params.currentStock.toString(),
+        });
+    }
   }
 
   async getAlertHistory(params: {

@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../common/redis/redis.service';
+import { AliyunSmsService } from '../../common/sms/aliyun-sms.service';
 import * as https from 'https';
 
 export interface WechatSessionResult {
@@ -29,6 +30,7 @@ export class WechatService {
   constructor(
     private configService: ConfigService,
     private redisService: RedisService,
+    private aliyunSmsService: AliyunSmsService,
   ) {
     this.appId = this.configService.get<string>('WECHAT_APP_ID', '');
     this.appSecret = this.configService.get<string>('WECHAT_APP_SECRET', '');
@@ -96,8 +98,15 @@ export class WechatService {
       return { code: smsCode };
     }
 
-    // 生产环境调用真实短信API（如阿里云短信、腾讯云短信等）
-    // TODO: 接入真实短信服务
+    // 生产环境调用真实短信API
+    const success = await this.aliyunSmsService.sendSms(phone, process.env.ALIYUN_SMS_TEMPLATE_CODE || '', {
+      code: smsCode,
+    });
+
+    if (!success) {
+      throw new Error('短信发送失败');
+    }
+
     this.logger.log(`[PROD] 已向 ${phone} 发送验证码`);
     return {};
   }

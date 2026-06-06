@@ -38,7 +38,7 @@ services:
     env_file:
       - .env.docker
     ports:
-      - "${SERVER_PORT:-3000}:3000"
+      - "3000:3000"
     # 让 Prisma/Nest 都能拿到 .env（Prisma CLI 默认会找 .env 文件）
     volumes:
       - ./.env.docker:/app/.env:ro

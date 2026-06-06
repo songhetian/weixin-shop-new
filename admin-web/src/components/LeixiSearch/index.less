@@ -1,0 +1,45 @@
+.leixi-search-container {
+  padding: 16px;
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+  
+  .leixi-search-row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    
+    // 强制子元素自适应
+    .ant-col {
+      flex-grow: 1;
+    }
+  }
+
+  // 强制表单组件高度
+  .ant-input,
+  .ant-select-selector,
+  .ant-btn {
+    height: 44px !important;
+    border-color: #64748b !important;
+    display: flex !important;
+    align-items: center;
+  }
+
+  .leixi-date-shortcuts {
+    display: flex;
+    height: 44px;
+    border: 1px solid #64748b;
+    border-radius: 4px;
+    overflow: hidden;
+
+    .ant-btn {
+      height: 44px;
+      border: none;
+      border-radius: 0;
+      border-right: 1px solid #64748b;
+      
+      &:last-child {
+        border-right: none;
+      }
+    }
+  }
+}

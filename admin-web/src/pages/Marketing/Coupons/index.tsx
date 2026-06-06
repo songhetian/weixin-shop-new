@@ -1,32 +1,35 @@
-/**
- * 优惠券列表页面
- */
-import { PageContainer, ProTable, ProColumns } from '@ant-design/pro-components';
+import { ProTable, ProColumns } from '@ant-design/pro-components';
 import { Button } from 'antd';
 import { queryCoupons } from '@/services/marketing';
 import { PlusOutlined } from '@ant-design/icons';
+import LeixiSearch from '@/components/LeixiSearch';
+import { useState } from 'react';
 
 export default function CouponList() {
+  const [params, setParams] = useState({});
+
   const columns: ProColumns<any>[] = [
-    { title: '名称', dataIndex: 'name' },
-    { title: '类型', dataIndex: 'type' },
-    { title: '面值', dataIndex: 'value' },
-    { title: '总数', dataIndex: 'totalCount' },
-    { title: '剩余', render: (_, r) => r.totalCount - r.receivedCount },
+    { title: <span className="font-bold text-slate-900">名称</span>, dataIndex: 'name' },
+    { title: <span className="font-bold text-slate-900">类型</span>, dataIndex: 'type' },
+    { title: <span className="font-bold text-slate-900">面值</span>, dataIndex: 'value' },
+    { title: <span className="font-bold text-slate-900">总数</span>, dataIndex: 'totalCount' },
+    { title: <span className="font-bold text-slate-900">剩余</span>, render: (_, r: any) => r.totalCount - r.receivedCount },
   ];
 
   return (
-    <PageContainer>
+    <>
+      <LeixiSearch onSearch={setParams} onReset={() => setParams({})} />
       <ProTable
-        headerTitle="优惠券列表"
         rowKey="id"
-        request={async () => {
-          const data = await queryCoupons();
+        params={params}
+        request={async (p) => {
+          const data = await queryCoupons(p);
           return { data, total: data.length };
         }}
         toolBarRender={() => [<Button type="primary"><PlusOutlined /> 新建</Button>]}
         columns={columns}
+        search={false}
       />
-    </PageContainer>
+    </>
   );
 }

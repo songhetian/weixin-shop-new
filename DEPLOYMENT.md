@@ -1,57 +1,126 @@
-# 部署指南 (Deployment Guide)
+# 部署与运维手册 - 微信小程序商城系统
 
-本系统由 NestJS (后端)、UmiJS (管理后台) 和 UniApp (小程序) 组成。
+本手册旨在指导开发者及运维人员快速完成项目的环境搭建、数据库初始化及三端（服务端、管理端、小程序端）的部署工作。
 
-## 1. 环境依赖
-- Node.js >= 18.0.0
-- Docker & Docker Compose
-- MySQL >= 8.0
-- Redis >= 6.0
+---
 
-## 2. 环境配置
-请在根目录及各个子目录下分别创建 `.env` 文件（参考 `.env.example`）：
+## 1. 系统要求
+- Docker Engine >= 20.10.0
+- Docker Compose >= 2.0.0
+- Node.js >= 18.0.0 (开发环境)
+- MySQL 8.0
+- Redis 7.0
 
-- **项目根目录**: `docker-compose.yml` 依赖的配置文件
-- **server/ .env**: 数据库、Redis、JWT 及第三方 API (微信/快递) 配置
-- **admin-web/ .env**: 配置后端 API 地址
+---
 
-## 3. 部署步骤
+## 2. 环境准备
+在项目根目录创建 `.env.docker` 文件（基于 `.env.example`），并根据生产/开发环境配置以下核心变量：
 
-### 3.1 基础设施启动
-推荐使用 Docker 进行容器化部署：
 ```bash
-docker-compose up -d
-```
-这将自动启动 MySQL 和 Redis 服务。
+# 数据库配置
+MYSQL_ROOT_PASSWORD=root123456
+MYSQL_DATABASE=wechat_mall
+MYSQL_USER=tianhesong
+MYSQL_PASSWORD=123456
+MYSQL_PORT=3306
 
-### 3.2 后端部署
-```bash
-cd server
-npm install
-npm run build
-npm run start:prod
-```
+# Redis 配置
+REDIS_PORT=6379
+REDIS_PASSWORD=123456
 
-### 3.3 管理后台部署
-```bash
-cd admin-web
-npm install
-npm run build
-# 将 dist 目录下的文件部署至 Nginx
+# 服务端口
+SERVER_PORT=3000
 ```
 
-### 3.4 小程序部署
-使用 HBuilderX 或 CLI 工具导入 `miniprogram` 目录：
-```bash
-cd miniprogram
-npm install
-npm run build:mp-weixin
-```
-然后在微信开发者工具中预览或上传。
+---
 
-## 4. 开发模式指令
-在项目根目录下，提供了一键开发模式，会自动启动全栈环境：
+## 3. 项目初始化与数据库操作
+
+### 3.1 启动基础服务（数据库 + Redis）
+在根目录下执行：
 ```bash
+docker-compose up -d db redis
+```
+
+### 3.2 数据库迁移与初始化
+系统使用 Prisma ORM 管理数据库。确保 `.env` 中的 `DATABASE_URL` 正确指向数据库。
+
+1. **安装依赖**：
+   ```bash
+   cd server && npm install
+   ```
+2. **执行迁移与表结构同步**：
+   ```bash
+   npx prisma db push
+   ```
+3. **导入基础数据（可选）**：
+   ```bash
+   npx ts-node prisma/seed.ts
+   ```
+
+---
+
+## 4. 全栈项目部署与启动
+
+### 4.1 使用 Docker 一键部署（推荐）
+包含服务端、管理端及所有基础设施，执行：
+```bash
+# 构建并启动所有服务
+docker-compose up -d --build
+```
+
+### 4.2 开发模式启动（各端独立）
+如果需要本地开发，请在根目录使用 `concurrently` 启动：
+```bash
+# 安装所有依赖
+npm run install:all
+
+# 启动全栈开发环境
 npm run dev
 ```
-此命令将启动 `docker-compose` 基础设施并并行运行各端开发服务。
+
+各端独立启动命令：
+- **服务端**：`cd server && npm run start:dev`
+- **管理端**：`cd admin-web && npm run dev`
+- **小程序端**：`cd miniprogram && npm run dev`
+
+---
+
+## 5. 日常运维操作
+
+### 5.1 查看容器状态
+```bash
+docker-compose ps
+```
+
+### 5.2 查看日志
+- 查看服务端日志：
+  ```bash
+  docker-compose logs -f server
+  ```
+- 查看数据库日志：
+  ```bash
+  docker-compose logs -f db
+  ```
+
+### 5.3 停止与清理
+- **停止项目**：
+  ```bash
+  docker-compose stop
+  ```
+- **彻底关闭并删除容器**：
+  ```bash
+  docker-compose down
+  ```
+- **清理所有数据（谨慎操作）**：
+  ```bash
+  docker-compose down -v
+  ```
+
+---
+
+## 6. 常见问题排查
+
+1. **MySQL 连接失败**：检查 `.env.docker` 中的 `MYSQL_HOST` 是否设置为 `db`（对应 `docker-compose.yml` 中的服务名称）。
+2. **构建报错 `not found`**：若 Docker 构建出现文件复制错误，请检查 Dockerfile 中的 `COPY` 路径是否匹配 `docker-compose.yml` 的 `context` 上下文。
+3. **数据丢失**：Docker 容器删除后数据不丢失的前提是 `docker-compose.yml` 中配置了 `volumes` 持久化，请确保 `./mysql-data` 目录已挂载。

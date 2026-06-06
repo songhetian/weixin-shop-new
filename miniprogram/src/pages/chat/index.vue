@@ -2,13 +2,16 @@
   <view class="chat-container">
     <!-- 顶部关联卡片 (商品或订单) -->
     <view v-if="contextInfo" class="context-bar">
-      <view class="context-card">
-        <image :src="contextInfo.image" class="thumb" />
+      <view class="context-card jd-card">
+        <image :src="contextInfo.image" class="thumb" mode="aspectFill" />
         <view class="info">
-          <view class="title">{{ contextInfo.title }}</view>
-          <view class="price">¥{{ contextInfo.price }}</view>
+          <view class="title text-ellipsis-1">{{ contextInfo.title }}</view>
+          <view class="price-row">
+             <text class="price">¥{{ contextInfo.price }}</text>
+             <nut-button type="primary" size="small" class="jd-clickable" @click="sendContext">发送链接</nut-button>
+          </view>
         </view>
-        <nut-button type="primary" size="small" @click="sendContext">发送链接</nut-button>
+        <view class="close-btn" @click="contextInfo = null">×</view>
       </view>
     </view>
 
@@ -18,43 +21,46 @@
       :scroll-top="scrollTop"
       @scrolltoupper="loadMore"
     >
-  <view v-if="loading" class="page-empty page-empty--fill message-state">
-    <text class="page-empty-title">加载中</text>
-    <text class="page-empty-desc">正在同步消息…</text>
-  </view>
-  <view v-else-if="error" class="page-empty page-empty--fill message-state">
-    <text class="page-empty-title">加载失败</text>
-    <text class="page-empty-desc">{{ error }}</text>
-    <nut-button type="primary" size="small" class="jd-clickable" @click="loadHistory">重试</nut-button>
-  </view>
-  <view v-else-if="messages.length === 0" class="page-empty page-empty--fill message-state">
-    <text class="page-empty-title">暂无消息</text>
-    <text class="page-empty-desc">输入内容后发送，即可开始对话</text>
-  </view>
+      <view v-if="loading" class="page-empty page-empty--fill message-state">
+        <text class="page-empty-title">加载中</text>
+        <text class="page-empty-desc">正在同步消息…</text>
+      </view>
+      <view v-else-if="error" class="page-empty page-empty--fill message-state">
+        <text class="page-empty-title">加载失败</text>
+        <text class="page-empty-desc">{{ error }}</text>
+        <nut-button type="primary" size="small" class="jd-clickable" @click="loadHistory">重试</nut-button>
+      </view>
+      <view v-else-if="messages.length === 0" class="page-empty page-empty--fill message-state">
+        <text class="page-empty-title">暂无消息</text>
+        <text class="page-empty-desc">输入内容后发送，即可开始对话</text>
+      </view>
 
       <view v-for="msg in messages" :key="msg.id" :class="['message-item', msg.senderType]">
         <view class="avatar">
-          <image :src="msg.senderType === 'customer' ? userAvatar : adminAvatar" />
+          <image :src="msg.senderType === 'customer' ? userAvatar : adminAvatar" mode="aspectFill" />
         </view>
         <view class="content-wrapper">
           <!-- 文字消息 -->
           <view v-if="msg.type === 'text'" class="text-content">{{ msg.content }}</view>
           
           <!-- 商品链接卡片 -->
-          <view v-else-if="msg.type === 'product'" class="product-card" @click="navToProduct(msg.metadata.id)">
-            <image :src="msg.metadata.image" class="p-thumb" />
+          <view v-else-if="msg.type === 'product'" class="product-msg-card jd-card" @click="navToProduct(msg.metadata.id)">
+            <image :src="msg.metadata.image" class="p-thumb" mode="aspectFill" />
             <view class="p-info">
-              <view class="p-title">{{ msg.metadata.title }}</view>
+              <view class="p-title text-ellipsis-2">{{ msg.metadata.title }}</view>
               <view class="p-price">¥{{ msg.metadata.price }}</view>
             </view>
           </view>
 
           <!-- 订单卡片 -->
-          <view v-else-if="msg.type === 'order'" class="order-card" @click="navToOrder(msg.metadata.id)">
+          <view v-else-if="msg.type === 'order'" class="order-msg-card jd-card" @click="navToOrder(msg.metadata.id)">
             <view class="o-header">订单号: {{ msg.metadata.orderNo }}</view>
             <view class="o-body">
-              <text>实付: ¥{{ msg.metadata.amount }}</text>
-              <text class="o-status">{{ msg.metadata.status }}</text>
+              <view class="o-info">
+                  <text class="o-amount">实付: ¥{{ msg.metadata.amount }}</text>
+                  <text class="o-status">{{ msg.metadata.status }}</text>
+              </view>
+              <text class="o-link">点击查看订单详情 ></text>
             </view>
           </view>
         </view>
@@ -63,16 +69,16 @@
 
     <!-- 底部输入栏 -->
     <view class="input-area">
-      <nut-input
-        v-model="inputValue"
-        placeholder="请输入内容..."
-        :border="false"
-        @confirm="sendText"
-      >
-        <template #right>
-          <nut-button type="primary" size="small" @click="sendText">发送</nut-button>
-        </template>
-      </nut-input>
+      <view class="input-wrap">
+          <input
+            v-model="inputValue"
+            class="chat-input"
+            placeholder="请输入您想咨询的内容..."
+            placeholder-style="color: #94a3b8"
+            @confirm="sendText"
+          />
+          <view class="send-btn jd-clickable" @click="sendText">发送</view>
+      </view>
     </view>
   </view>
 </template>
@@ -82,6 +88,7 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { getOrCreateSession, getChatMessages, markAsRead } from '@/api/chat';
 import { useUserStore } from '@/store/user';
+import { Button as NutButton } from '@nutui/nutui';
 
 const userStore = useUserStore();
 const sessionId = ref('');
@@ -93,8 +100,8 @@ const pollingTimer = ref<any>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
 
-const userAvatar = ref(userStore.userInfo?.avatar || 'https://via.placeholder.com/100');
-const adminAvatar = ref('https://via.placeholder.com/100?text=Service');
+const userAvatar = ref(userStore.userInfo?.avatar || '/static/default-avatar.png');
+const adminAvatar = ref('/static/service-avatar.png');
 
 onLoad((query: any) => {
   if (query.productId) {
@@ -140,7 +147,6 @@ onUnmounted(() => {
 });
 
 const startPolling = () => {
-  // 由于本仓库在当前构建环境里无法引入 socket.io-client，这里用轮询拉取最新消息。
   pollingTimer.value = setInterval(async () => {
     if (!sessionId.value) return;
     try {
@@ -152,9 +158,7 @@ const startPolling = () => {
         messages.value = next;
         scrollToBottom();
       }
-    } catch {
-      // 轮询失败不打断 UI
-    }
+    } catch { }
   }, 3000);
 };
 
@@ -172,22 +176,18 @@ const loadHistory = async () => {
   }
 };
 
-// 下拉/上拉时的兜底加载策略：为了避免引入额外的分页状态，这里直接刷新历史。
 const loadMore = async () => {
   await loadHistory();
 };
 
 const sendText = () => {
   if (!inputValue.value.trim()) return;
-
-  // 后端目前发送消息走 socket.io，不引入 socket.io-client 时无法发送。
-  uni.showToast({ title: '实时发送暂不可用，请稍后再试', icon: 'none' });
+  uni.showToast({ title: '当前环境暂不支持发送消息', icon: 'none' });
 };
 
 const sendContext = () => {
   if (!contextInfo.value) return;
-
-  uni.showToast({ title: '实时发送暂不可用，请稍后再试', icon: 'none' });
+  uni.showToast({ title: '当前环境暂不支持发送消息', icon: 'none' });
   contextInfo.value = null;
 };
 
@@ -202,11 +202,13 @@ const navToProduct = (id: string) => {
 };
 
 const navToOrder = (id: string) => {
-  uni.navigateTo({ url: `/subPackages/order/detail?id=${id}` });
+  uni.navigateTo({ url: `/subPackages/order/list` });
 };
 </script>
 
 <style lang="scss" scoped>
+@import '@/styles/variables.scss';
+
 .chat-container {
   display: flex;
   flex-direction: column;
@@ -215,93 +217,137 @@ const navToOrder = (id: string) => {
 }
 
 .context-bar {
-  padding: 20rpx;
+  padding: 16rpx 24rpx;
   background-color: #fff;
   border-bottom: 1rpx solid #eee;
   .context-card {
     display: flex;
     align-items: center;
-    background-color: #f9f9f9;
-    padding: 15rpx;
-    border-radius: 10rpx;
-    .thumb {
-      width: 100rpx;
-      height: 100rpx;
-      margin-right: 20rpx;
+    background-color: #f8fafc;
+    padding: 16rpx;
+    border-radius: 12rpx;
+    position: relative;
+    .thumb { width: 100rpx; height: 100rpx; border-radius: 8rpx; margin-right: 20rpx; background: #fff; }
+    .info { 
+        flex: 1; min-width: 0; 
+        .title { font-size: 26rpx; color: #000; font-weight: bold; margin-bottom: 12rpx; }
+        .price-row { 
+            display: flex; justify-content: space-between; align-items: center;
+            .price { color: $jd-red; font-size: 30rpx; font-weight: 900; }
+        }
     }
-    .info {
-      flex: 1;
-      .title {
-        font-size: 28rpx;
-        color: #333;
-        margin-bottom: 10rpx;
-      }
-      .price {
-        color: #fa2c19;
-        font-weight: bold;
-      }
+    .close-btn { 
+        position: absolute; top: 0; right: 0; padding: 10rpx 16rpx; 
+        font-size: 32rpx; color: #94a3b8; font-weight: bold; 
     }
   }
 }
 
 .message-list {
   flex: 1;
-  padding: 20rpx;
+  padding: 24rpx;
   box-sizing: border-box;
-}
-
-.message-state {
-  padding-top: 40rpx;
 }
 
 .message-item {
   display: flex;
-  margin-bottom: 30rpx;
+  margin-bottom: 40rpx;
+  
   &.customer {
     flex-direction: row-reverse;
     .text-content {
-      background-color: #95ec69;
+      background-color: #E72522;
+      color: #fff;
       margin-right: 20rpx;
-      margin-left: 0;
+      border-top-right-radius: 4rpx;
     }
+    .content-wrapper { display: flex; flex-direction: column; align-items: flex-end; }
   }
+  
   &.admin {
     .text-content {
       background-color: #fff;
+      color: #000;
       margin-left: 20rpx;
+      border-top-left-radius: 4rpx;
     }
+    .content-wrapper { display: flex; flex-direction: column; align-items: flex-start; }
   }
+  
   .avatar {
-    width: 80rpx;
-    height: 80rpx;
-    border-radius: 10rpx;
+    width: 88rpx;
+    height: 88rpx;
+    border-radius: 12rpx;
     overflow: hidden;
-    image {
-      width: 100%;
-      height: 100%;
-    }
+    flex-shrink: 0;
+    image { width: 100%; height: 100%; }
   }
+  
   .text-content {
-    max-width: 450rpx;
-    padding: 20rpx;
-    border-radius: 10rpx;
+    max-width: 460rpx;
+    padding: 20rpx 24rpx;
+    border-radius: 12rpx;
     font-size: 30rpx;
     word-break: break-all;
+    font-weight: 500;
+    line-height: 1.5;
+    box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.02);
   }
 }
 
-.product-card, .order-card {
-  width: 400rpx;
+.product-msg-card, .order-msg-card {
+  width: 440rpx;
   background-color: #fff;
   padding: 20rpx;
-  border-radius: 10rpx;
-  box-shadow: 0 2rpx 10rpx rgba(0,0,0,0.05);
+  border-radius: 12rpx;
+  box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.05);
+  margin: 0 20rpx;
 }
 
+.p-thumb { width: 100%; height: 400rpx; border-radius: 8rpx; background: #f5f5f5; }
+.p-info {
+    margin-top: 16rpx;
+    .p-title { font-size: 28rpx; color: #000; font-weight: bold; line-height: 1.4; }
+    .p-price { font-size: 32rpx; color: $jd-red; font-weight: 900; margin-top: 10rpx; }
+}
+
+.o-header { font-size: 24rpx; color: #64748b; font-weight: bold; border-bottom: 1rpx solid #f1f5f9; padding-bottom: 12rpx; margin-bottom: 12rpx; }
+.o-info {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 16rpx;
+    .o-amount { font-size: 28rpx; font-weight: 900; color: #000; }
+    .o-status { font-size: 24rpx; color: $jd-red; font-weight: bold; }
+}
+.o-link { font-size: 22rpx; color: #3b82f6; font-weight: bold; }
+
 .input-area {
-  padding: 20rpx;
   background-color: #fff;
-  padding-bottom: constant(safe-area-inset-bottom);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding: 20rpx 24rpx;
+  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
+  box-shadow: 0 -2rpx 10rpx rgba(0,0,0,0.02);
+  
+  .input-wrap {
+      display: flex;
+      align-items: center;
+      background: #f1f5f9;
+      border-radius: 40rpx;
+      padding: 0 24rpx;
+      height: 80rpx;
+      
+      .chat-input {
+          flex: 1;
+          height: 100%;
+          font-size: 28rpx;
+          color: #000;
+          font-weight: 500;
+      }
+      
+      .send-btn {
+          margin-left: 20rpx;
+          color: $jd-red;
+          font-size: 28rpx;
+          font-weight: 900;
+          padding: 10rpx 20rpx;
+      }
+  }
 }
 </style>

@@ -1,0 +1,122 @@
+@import './app-vars.scss';
+
+/* 全局样式 - 遵循京东 & 雷犀规范 */
+page {
+  background-color: #F5F5F5;
+  font-size: 28rpx;
+  line-height: 1.5;
+  color: #000000; // 默认加深
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Segoe UI, Arial, Roboto, 'PingFang SC', 'miui', 'Hiragino Sans GB', 'Microsoft Yahei', sans-serif;
+}
+
+/* 京东规范点击反馈 */
+.jd-clickable {
+  transition: transform 0.2s ease;
+  &:active {
+    transform: scale(0.96) !important;
+    opacity: 0.9;
+  }
+}
+
+/* 1. 按钮统一 (雷犀标准 44px) */
+.nut-button {
+  transition: transform 0.2s ease !important;
+  font-weight: 900 !important; // 极粗
+  border-radius: $radius-btn !important;
+  height: 88rpx !important; // 物理 44px
+  padding: 0 32rpx !important;
+  font-size: 30rpx !important;
+  
+  &:active {
+    transform: scale(0.96) !important;
+  }
+  
+  &.nut-button--primary {
+    background: $jd-red !important;
+    border-color: $jd-red !important;
+    color: #fff !important;
+  }
+  
+  &.nut-button--plain {
+    background: #fff !important;
+    color: #000000 !important;
+    border: 2rpx solid #e2e8f0 !important;
+    font-weight: bold !important;
+  }
+}
+
+/* 2. 单元格统一 (列表项) */
+.nut-cell {
+  min-height: 110rpx !important;
+  padding: 0 32rpx !important;
+  border-radius: $radius-card !important;
+  
+  .nut-cell__title {
+    color: #000000 !important;
+    font-size: 30rpx !important;
+    font-weight: 900 !important;
+  }
+}
+
+/* 3. 卡片统一 */
+.nut-card {
+  border-radius: $radius-card !important;
+  background: #fff !important;
+  box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.05) !important;
+}
+
+/* 4. 京东标准卡片类 */
+.jd-card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    overflow: hidden;
+}
+
+/* 通用工具类 (雷犀标准) */
+.text-primary { color: #000000 !important; font-weight: 900; }
+.text-secondary { color: #64748b !important; font-weight: bold; } // slate-500
+.text-jd-red { color: $jd-red !important; }
+.font-bold { font-weight: bold !important; }
+.font-black { font-weight: 900 !important; }
+
+.text-ellipsis-1 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.text-ellipsis-2 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+
+.page-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 100rpx 40rpx;
+    
+    &--fill {
+        flex: 1;
+        min-height: 60vh;
+    }
+    
+    .page-empty-title {
+        font-size: 36rpx;
+        font-weight: 900;
+        color: #000;
+        margin-bottom: 16rpx;
+    }
+    
+    .page-empty-desc {
+        font-size: 28rpx;
+        color: #64748b;
+        margin-bottom: 40rpx;
+        text-align: center;
+        font-weight: bold;
+    }
+}

@@ -23,7 +23,7 @@ export class ProductExportService {
       });
 
       await this.taskService.updateExportTask(taskId, {
-        totalRows: products.length,
+        totalRows: products.total,
       });
 
       // 2. Generate Excel/CSV (Mocked)

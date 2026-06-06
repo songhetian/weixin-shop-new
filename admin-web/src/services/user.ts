@@ -27,7 +27,7 @@ export async function login(data: LoginRequest): Promise<LoginResponse> {
  * 获取当前用户信息
  */
 export async function queryCurrentUser(): Promise<CurrentUser> {
-  return request<ApiResponse<CurrentUser>>('/api/admin/auth/current', {
+  return request<ApiResponse<CurrentUser>>('/api/admin/auth/profile', {
     method: 'GET',
   }).then((res: any) => res.data);
 }

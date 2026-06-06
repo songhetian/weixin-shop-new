@@ -2,6 +2,7 @@ import { Module, MiddlewareConsumer, RequestMethod } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { BullModule } from '@nestjs/bullmq';
+import { TerminusModule } from '@nestjs/terminus';
 import { APP_GUARD, APP_INTERCEPTOR, APP_FILTER } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -11,6 +12,7 @@ import { RedisModule } from './common/redis/redis.module';
 import { OperationLogInterceptor } from './common/interceptors/operation-log.interceptor';
 import { IdempotentInterceptor } from './common/interceptors/idempotent.interceptor';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
+import { DataMaskingInterceptor } from './common/interceptors/data-masking.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { AuthModule } from './modules/auth/auth.module';
 import { ProductModule } from './modules/product/product.module';
@@ -31,6 +33,7 @@ import { SystemModule } from './modules/system/system.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
 import { SanitizeMiddleware } from './common/middleware/sanitize.middleware';
+import { ResponseTimeMiddleware } from './common/middleware/response-time.middleware';
 import { ThrottlerStorageRedisService } from 'nestjs-throttler-storage-redis';
 import { validate } from './config/env.validation';
 
@@ -42,6 +45,9 @@ import { validate } from './config/env.validation';
       envFilePath: ['../../.env.local', '../../.env'],
       validate,
     }),
+
+    // 健康检查模块
+    TerminusModule,
 
     // 限流模块
     ThrottlerModule.forRootAsync({
@@ -110,6 +116,11 @@ import { validate } from './config/env.validation';
       provide: APP_INTERCEPTOR,
       useClass: TransformInterceptor,
     },
+    // 全局数据脱敏拦截器
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: DataMaskingInterceptor,
+    },
     // 全局操作日志拦截器
     {
       provide: APP_INTERCEPTOR,
@@ -138,6 +149,6 @@ import { validate } from './config/env.validation';
 })
 export class AppModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(SanitizeMiddleware).forRoutes({ path: '*', method: RequestMethod.ALL });
+    consumer.apply(SanitizeMiddleware, ResponseTimeMiddleware).forRoutes({ path: '*', method: RequestMethod.ALL });
   }
 }
